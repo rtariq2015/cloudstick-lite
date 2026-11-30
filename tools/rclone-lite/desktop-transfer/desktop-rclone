@@ -1,0 +1,39 @@
+#!/usr/bin/python3 -I
+"""Rclone Browser executable preference for a managed CloudStick desktop."""
+import os
+import socket
+import subprocess
+import sys
+
+BINARY = "/opt/cloudstick-lite/bin/rclone"
+BROKER = "/usr/local/libexec/cloudstick-desktop/acquire.py"
+
+
+def run(args):
+    # These exact forms only inspect the version or local remote names.
+    from pathlib import Path
+    config = str(Path.home() / ".cloudstick-desktop/rclone.conf")
+    if args in (["version"], ["version", "--ask-password=false"],
+                ["listremotes", "--config", config, "--long"]):
+        os.execv(BINARY, [BINARY, *args])
+    reader, writer = socket.socketpair()
+    with reader, writer:
+        with subprocess.Popen(["/usr/bin/sudo", "-u", "cloudstick-lite", "--", BROKER],
+                              stdin=writer, stdout=subprocess.DEVNULL) as proc:
+            writer.close()
+            data, fds, flags, _ = socket.recv_fds(reader, 1, 1)
+            code = proc.wait()
+    if code == 0 and data == b"B":
+        print("CloudStick backup or another transfer is busy. Try again after it finishes.", file=sys.stderr)
+        return 75
+    if code != 0 or data != b"L" or len(fds) != 1 or flags & socket.MSG_CTRUNC:
+        print("CloudStick could not confirm that it is safe to transfer.", file=sys.stderr)
+        return 1
+    # exec preserves cancellation and exit status. The kernel releases the lock
+    # when the native process exits, including after a crash or SIGKILL.
+    os.set_inheritable(fds[0], True)
+    os.execv(BINARY, [BINARY, *args])
+
+
+if __name__ == "__main__":
+    sys.exit(run(sys.argv[1:]))

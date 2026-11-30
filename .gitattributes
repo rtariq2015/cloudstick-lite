@@ -1,0 +1,4 @@
+public/downloads/*.zip binary
+src/lib/cloudstick/bundle-data.ts linguist-generated=true
+src/lib/cloudstick/setup-check-data.ts linguist-generated=true
+src/routeTree.gen.ts linguist-generated=true

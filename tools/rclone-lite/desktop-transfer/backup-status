@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+test "$#" -eq 0
+exec /usr/bin/python3 -I -B -S /usr/local/libexec/cloudstick-desktop/backup-controls-helper.py status
