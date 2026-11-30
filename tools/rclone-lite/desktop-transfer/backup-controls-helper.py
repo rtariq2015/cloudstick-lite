@@ -159,6 +159,17 @@ def status_for_record(status, record):
     return status
 
 
+def status_evidence(status):
+    """Describe this status view's evidence; do not collect or infer more."""
+    outcome = status.get('outcome') if isinstance(status, dict) else None
+    cloud = {'verified': 'last_recorded_batch_verified',
+             'up_to_date': 'no_pending_published_files_reported'}
+    cloud_result = cloud.get(outcome) if isinstance(outcome, str) else None
+    return {'local_snapshot_integrity': 'not_observed_by_this_view',
+            'cloud_verification': cloud_result or 'not_confirmed_by_last_result',
+            'host_save_completion': 'unknown'}
+
+
 def turn_off(library, env):
     raw, attrs = library['protected'](CONFIG, 0, 0o640, 65536)
     cfg = json.loads(raw)
@@ -280,7 +291,8 @@ def main():
         status = status_for_record(status, record)
         return {'result': 'status', 'account': record['account'], 'folder': 'CloudStick-Lite',
                 'enabled': cfg['enabled'], 'outcome': status.get('outcome', 'unknown'),
-                'updated_at': status.get('updated_at', ''), 'reason': status.get('reason', '')}
+                'updated_at': status.get('updated_at', ''), 'reason': status.get('reason', ''),
+                'evidence': status_evidence(status)}
     if action == 'off':
         turn_off(library, env)
         return {'result': 'off'}

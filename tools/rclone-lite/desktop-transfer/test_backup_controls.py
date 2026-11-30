@@ -191,5 +191,84 @@ class ControlsTests(unittest.TestCase):
         self.assertTrue(library['publish_commit'].call_args.args[1]['enabled'])
 
 
+class StatusEvidenceTests(unittest.TestCase):
+    def value(self, outcome, **extra):
+        return dict(enabled=True, account='owner@example.com', folder='CloudStick-Lite',
+                    outcome=outcome, updated_at='', **extra)
+
+    def test_cloud_success_cannot_confirm_local_bytes_or_writer_completion(self):
+        status = {'outcome': 'verified', 'evidence': {
+            'local_snapshot_integrity': 'verified', 'host_save_completion': 'confirmed'}}
+        evidence = helper.status_evidence(status)
+        self.assertEqual(evidence['cloud_verification'], 'last_recorded_batch_verified')
+        self.assertEqual(evidence['local_snapshot_integrity'], 'not_observed_by_this_view')
+        self.assertEqual(evidence['host_save_completion'], 'unknown')
+        rendered = ui.summary(self.value('verified', evidence=status['evidence']))
+        self.assertIn('Last recorded cloud batch passed verification', rendered)
+        self.assertIn('Local snapshot integrity: Not checked by this view', rendered)
+        self.assertIn('Host save completion: Unknown', rendered)
+        self.assertNotIn('completion: Confirmed', rendered)
+
+    def test_up_to_date_is_not_a_new_verification(self):
+        evidence = helper.status_evidence({'outcome': 'up_to_date'})
+        self.assertEqual(evidence['cloud_verification'], 'no_pending_published_files_reported')
+        rendered = ui.summary(self.value('up_to_date'))
+        self.assertIn('no pending published backup files', rendered)
+        self.assertNotIn('passed verification', rendered)
+
+    def test_previous_account_success_cannot_become_current_evidence(self):
+        import datetime
+        status = helper.status_for_record(
+            {'outcome': 'verified', 'updated_at': '2026-11-29T10:00:00Z'},
+            {'selected_at': datetime.datetime.fromisoformat('2026-11-29T10:00:01+00:00').timestamp()})
+        self.assertEqual(status['outcome'], 'waiting')
+        self.assertEqual(helper.status_evidence(status)['cloud_verification'],
+                         'not_confirmed_by_last_result')
+        rendered = ui.summary(self.value(status['outcome']))
+        self.assertNotIn('passed verification', rendered)
+        self.assertIn('Host save completion: Unknown', rendered)
+
+    def test_missing_unknown_or_malformed_outcomes_do_not_create_success(self):
+        for outcome in (None, 'unknown', 'unexpected', ['verified']):
+            with self.subTest(outcome=outcome):
+                status = {} if outcome is None else {'outcome': outcome}
+                self.assertEqual(helper.status_evidence(status)['cloud_verification'],
+                                 'not_confirmed_by_last_result')
+                rendered = ui.summary(self.value(outcome))
+                self.assertNotIn('passed verification', rendered)
+                self.assertIn('Host save completion: Unknown', rendered)
+
+    def test_projection_and_render_do_not_collect_or_expose_more_data(self):
+        private = 'PRIVATE_SYNTHETIC_DETAIL'
+        value = self.value('blocked', reason=private, job_id=private, path=private)
+        with (mock.patch.object(helper.subprocess, 'run', side_effect=AssertionError('no process')),
+              mock.patch.object(helper, 'load', side_effect=AssertionError('no private library'))):
+            evidence = helper.status_evidence(value)
+            rendered = ui.summary(value)
+        self.assertNotIn(private, json.dumps(evidence))
+        self.assertNotIn(private, rendered)
+
+    def test_status_reply_uses_selected_account_result_without_more_IO(self):
+        import datetime
+        record = {'account': 'owner@example.com', 'destination': 'Drive:CloudStick-Lite',
+                  'state': 'verified', 'selected_at': datetime.datetime.fromisoformat(
+                      '2026-11-29T10:00:01+00:00').timestamp()}
+        for checked, expected in [('2026-11-29T10:00:00Z', 'not_confirmed_by_last_result'),
+                                  ('2026-11-29T10:00:02Z', 'last_recorded_batch_verified')]:
+            with self.subTest(checked=checked):
+                env = {'cfg': {'enabled': True, 'destination': record['destination']},
+                       'state': Path('/synthetic'), 'read': mock.Mock(return_value={
+                           'outcome': 'verified', 'updated_at': checked})}
+                with (mock.patch.object(helper.resource, 'setrlimit'),
+                      mock.patch.object(helper, 'load', return_value=({}, env)),
+                      mock.patch.object(helper, 'registry', return_value={'accounts': {'id': record}}),
+                      mock.patch.object(helper.sys, 'argv', ['helper', 'status']),
+                      mock.patch.object(helper.subprocess, 'run', side_effect=AssertionError('no process'))):
+                    response = helper.main()
+                self.assertEqual(response['evidence']['cloud_verification'], expected)
+                self.assertEqual(response['evidence']['host_save_completion'], 'unknown')
+                env['read'].assert_called_once_with(Path('/synthetic/last-status.json'))
+
+
 if __name__ == '__main__':
     unittest.main()

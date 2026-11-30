@@ -21,6 +21,17 @@ Wi-Fi selection and local browser remain part of the design.
 | What the tests actually establish | [Validation](docs/VALIDATION.md) |
 | How changes and device work are controlled | [Working agreements](AGENTS.md) |
 
+## Milestones
+
+| Milestone | Source progress | Evidence / tracking |
+| --- | --- | --- |
+| M1 — capture integrity fixes | Merged; not installed on the Pi | [PR #5](https://github.com/rtariq2015/cloudstick-lite/pull/5), 84 local tests |
+| Visual project guide | Merged | [PR #6](https://github.com/rtariq2015/cloudstick-lite/pull/6), workflow/progress images and file navigation |
+| STATUS-M2 — clear evidence in desktop status | Local checks passed; not installed | [GitHub milestone](https://github.com/rtariq2015/cloudstick-lite/milestone/1), 19 controls tests; source review and merge tracked on GitHub |
+
+A merged source change is not an installation or physical qualification. The
+milestone links track source delivery; the current device evidence is below.
+
 ## What has been demonstrated
 
 ![Current progress, remaining readiness issue and later qualification stages](docs/images/progress.png)
@@ -47,9 +58,12 @@ quiet observation. These results therefore mean different things:
 | **Cloud copy verified** | A particular published copy passed a separate destination verification check. |
 | **Save completion confirmed** | A qualified workflow establishes that the writer finished and that the capture reader can see the final bytes. Otherwise completion is **unknown**. |
 
-These are the adopted evidence distinctions; consistent status-display changes
-are **not yet implemented or installed**. Quiet time, an active service or a
-verified older copy does not establish that an application finished its save.
+The **STATUS-M2 local source candidate** implements these distinctions in the
+existing desktop status. This view reports local snapshot integrity as **not
+checked**, the last recorded cloud result, and host save completion as **unknown**.
+It adds no new observation or completion signal and is **not installed on the Pi**.
+Quiet time, an active service or a verified older copy does not establish that an
+application finished its save. See the [desktop-controls guide](tools/rclone-lite/desktop-transfer/README.md).
 The merged source fixes keep the same quiet-window readiness rule; they are not
 a claimed fix for the empty first observation.
 

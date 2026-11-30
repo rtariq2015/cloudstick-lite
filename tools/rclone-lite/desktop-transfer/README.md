@@ -7,11 +7,27 @@ The on-demand dialogs use the installed Zenity application. Rclone Browser
 continues to provide file browsing, manual uploads and downloads. Opening it
 from the controls closes the controls window to limit simultaneous GUI memory.
 
-The controls show the selected Google account, the `CloudStick-Lite` destination,
-automatic backup On/Off and the last recorded check. Use **Refresh status** for
-a fresh observation. An On setting means scheduling is enabled. A verified
-batch or an up-to-date check provides transfer evidence. USB capture and
-publication continue with automatic backup Off.
+The STATUS-M2 source candidate shows the selected Google account,
+`CloudStick-Lite` destination, automatic backup On/Off and three separate claims:
+
+| Status line | Meaning |
+| --- | --- |
+| Local snapshot integrity | **Not checked by this view.** The controls do not open retained files or collect new capture evidence. |
+| Cloud backup | The last recorded result for the selected account. A verified batch is historical cloud-copy evidence; `up_to_date` only reports no pending published backup files. |
+| Host save completion | **Unknown.** This view has no qualified application-completion signal. |
+
+**Refresh status** reloads the recorded result; it does not start a new capture
+or cloud verification. **Last recorded cloud check** shows the result timestamp,
+not a new observation time. An On setting means scheduling is enabled; Off does
+not disable USB capture. Status text does not establish that capture is currently
+healthy or that an application finished its save.
+
+The status response keeps its existing fields and adds a conservative `evidence`
+object. It is derived only after the existing selected-account filter; arbitrary
+extra status fields cannot promote local integrity or host completion to success.
+No new data collection, controller action or background service is added. The
+STATUS-M2 candidate passed 19 mocked/synthetic controls tests, including six new
+semantic regressions. It is not installed or physically qualified on the Pi.
 
 **Google account settings** pauses backup, checks the desktop connection and
 guides native Google consent when needed. Enter the actual Google email address.

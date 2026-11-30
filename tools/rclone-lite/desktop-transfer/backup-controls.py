@@ -42,25 +42,37 @@ def control(action, value=None):
 
 def summary(value):
     enabled = 'On' if value['enabled'] else 'Off'
-    descriptions = {'up_to_date': 'The last check found no pending files.',
-                    'verified': 'The last batch passed verification.',
-                    'running': 'A backup is in progress.', 'off': 'Automatic backup is paused.',
-                    'blocked': 'Backup needs attention.', 'copy_failed': 'The last upload failed.',
-                    'verification_failed': 'The last batch did not pass verification.'}
-    state = descriptions.get(value['outcome'], 'Waiting for a backup result.')
+    descriptions = {'up_to_date': 'The last check reported no pending published backup files.',
+                    'verified': 'Last recorded cloud batch passed verification.',
+                    'running': 'The last recorded backup was in progress.',
+                    'off': 'Automatic backup is paused.',
+                    'blocked': 'The last recorded backup needs attention.',
+                    'copy_failed': 'The last recorded upload failed.',
+                    'verification_failed': 'The last recorded cloud batch did not pass verification.'}
+    outcome = value.get('outcome')
+    state = (descriptions.get(outcome, 'No confirmed recorded cloud result.')
+             if isinstance(outcome, str) else 'No confirmed recorded cloud result.')
     if value.get('reason') == 'export_busy':
-        state = 'Capture files are being published. Backup will retry at the next scheduled check.'
-    if value['enabled'] and value['outcome'] == 'off':
+        state = 'The last cloud check found publication busy. Backup will retry at the next scheduled check.'
+    if value['enabled'] and outcome == 'off':
         state = 'Waiting for the next scheduled backup.'
     checked = value.get('updated_at', '')
-    if checked:
+    if isinstance(checked, str) and checked:
         try:
             checked = datetime.datetime.fromisoformat(checked.replace('Z', '+00:00')).astimezone().strftime('%c')
         except ValueError:
             checked = 'Unknown'
+    else:
+        checked = 'Not recorded'
+    # This view has no retained-byte reader or qualified host completion signal.
+    # Extra response fields cannot upgrade either claim to success.
     return (f"Automatic backup is {enabled}\n\nGoogle account\n{value['account']}\n\n"
-            f"Google Drive folder\n{value['folder']}\n\n{state}\nLast check\n{checked}\n\n"
-            'USB capture continues when automatic backup is Off.')
+            f"Google Drive folder\n{value['folder']}\n\n"
+            'Local snapshot integrity: Not checked by this view\n'
+            f"Cloud backup: {state}\n"
+            'Host save completion: Unknown\n'
+            f"Last recorded cloud check\n{checked}\n\n"
+            'Automatic backup Off does not disable USB capture.')
 
 
 def choose_account(current):

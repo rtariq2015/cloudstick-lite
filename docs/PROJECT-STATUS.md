@@ -1,5 +1,36 @@
 # Current project status
 
+## STATUS-M2 — local status checks passed, not installed
+
+[GitHub milestone: STATUS-M2](https://github.com/rtariq2015/cloudstick-lite/milestone/1)
+tracks the source candidate, review and owner merge decision. The owner approved
+this limited local feature and its documentation/PR publication separately from
+all prior capture corrections and physical tests.
+
+The existing desktop controls now distinguish local snapshot integrity (**not
+checked by this view**), the **last recorded cloud result**, and host save
+completion (**unknown**). The helper preserves its existing status fields and
+adds a conservative evidence object after the existing selected-account filter.
+Unknown/malformed results and stale prior-account success cannot become a current
+verification claim. Refresh reloads recorded status; it performs no new capture
+or cloud verification. No new data collector, daemon or completion signal exists.
+
+All **19** focused controls tests passed: 13 existing control tests and six new
+semantic cases. Tests use mocks and synthetic inputs only; no actual privileged
+helper, GUI, native Rclone, Pi or cloud action was run. Capture, publication,
+transfer/controller actions, authentication, configuration and source paths are
+unchanged. The prior 84 capture/export tests were not rerun for this status-only
+change. [Validation](VALIDATION.md#status-m2--local-status-evidence-checks) records
+coverage and limits.
+
+The candidate is **not installed or physically qualified**. Source publication
+and review do not authorize merge or deployment. M1 corrections remain five;
+normal-folder corrections two; qualification windows four with one synthetic
+host write. STATUS-M2 has its own approved local feature cycle and does not reset
+or reopen those budgets. The failed first-version test and later matching version
+remain distinct evidence. The next capture checkpoint predates this local status
+implementation and retains its original physical limits.
+
 ## Current capture checkpoint — November 30, 2026
 
 The owner merged [PR #5](https://github.com/rtariq2015/cloudstick-lite/pull/5).
@@ -20,12 +51,12 @@ that complete fixture. Follow-up bounded reads established:
 The owner accepted automatic observed-version retention, including intermediate
 and legitimate empty versions, with separate meanings for a checked snapshot,
 verified cloud copy and confirmed application save completion. This is a design
-decision; consistent status-display/diagnostic changes are not implemented or
-installed. Completion stays unknown without a qualified handoff. The decision
+decision; the later STATUS-M2 local reporting candidate is described above and
+is not installed. Completion stays unknown without a qualified handoff. The decision
 neither changes the failed test retrospectively nor proves scanner/no-eject safety.
 
-**Current focus:** prepare a bounded local status/diagnostic scope using existing
-components. Fresh cloud qualification and ordinary Files/History organization
+**Capture-checkpoint focus:** prepare the bounded local status/diagnostic scope
+subsequently implemented as the local candidate above. Fresh cloud qualification and ordinary Files/History organization
 remain separate later work. Normal-folder mode is not installed and remains Off.
 Backup was last confirmed Off during the synthetic test; no fresh flag check is
 asserted by this documentation update.

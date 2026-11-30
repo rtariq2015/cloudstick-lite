@@ -380,3 +380,47 @@ Qualification windows used: **4**, with **1** synthetic host write. M1 correctio
 cycles used: **5**; normal-folder cycles used: **2**. Older exhausted approaches and
 all prior receipts remain preserved. No new budget, full recovery, cloud/folder
 acceptance, scanner qualification or release is asserted by this documentation.
+
+## STATUS-M2 — local status evidence checks
+
+This is a new owner-approved local reporting feature, separate from the spent
+capture-correction and physical-test scopes. It does not change capture readiness,
+retention, publication, transfer algorithms, native control actions or credentials.
+
+Command from the isolated candidate root:
+
+```sh
+python3 -B -m unittest discover -s tools/rclone-lite/desktop-transfer -p test_backup_controls.py -v
+```
+
+Result: **19 tests passed** — 13 existing controls tests and six new semantic tests:
+
+- A verified cloud batch cannot confirm local snapshot bytes or host save completion,
+  including when unsupported extra status fields claim success.
+- `up_to_date` reports no pending published backup files, not a new verification.
+- The previous account's recorded success remains masked after selection changes.
+- Missing, unknown and malformed outcomes cannot produce verified status.
+- Evidence projection and rendering collect no additional data or processes and
+  do not expose arbitrary private diagnostic fields in the new output.
+- The actual status-response path projects the selected-account-filtered result
+  and performs only its existing mocked last-status read.
+
+A targeted new test initially failed before the new pure projection function
+existed, then passed with the implementation. This is feature test evidence, not
+another physical capture failure. The resulting suite and synthetic text previews
+exercise local Python functions only. No actual Zenity window, privileged library,
+configuration, Pi, Rclone daemon or cloud operation was accessed. The unchanged
+capture/export suites were not rerun; their 84-test evidence remains historical.
+
+This status view does not inspect retained payloads or receive a qualified save
+completion signal, so its local-integrity and host-completion claims remain
+conservative. Refresh reads a recorded result with its original timestamp. No
+new logging service, status listener or observation loop was introduced. The
+helper's legacy response fields and On/Off/account/Browser behavior are retained.
+
+The source candidate is not installed or physically qualified. Its publication,
+review and any owner-approved merge are tracked by the
+[STATUS-M2 milestone](https://github.com/rtariq2015/cloudstick-lite/milestone/1).
+Q4 remains failed on the first-version requirement; later version-2 byte evidence
+is unchanged. All previous correction/qualification counts and N2 recovery limits
+remain preserved. This feature grants no additional physical or cloud test budget.
