@@ -1,2 +1,0 @@
-# No arguments accepted. Only the fixed, administrator-owned lock broker.
-pi ALL=(cloudstick-lite) NOPASSWD: /usr/local/libexec/cloudstick-desktop/acquire.py ""

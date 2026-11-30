@@ -1,8 +1,0 @@
-[Unit]
-Description=Private local catalog connections
-
-[Socket]
-ListenStream=127.0.0.1:5582
-Accept=yes
-MaxConnections=1
-Backlog=8
