@@ -243,3 +243,49 @@ fourth correction cycle follows. No Pi/SSH, Google/cloud, service, USB, network,
 image, credential, installer, merge or deployment action occurred. Pi filesystem
 compatibility, the original N2 predicate and complete physical acceptance remain
 unverified. Normal-folder mode stays Off.
+
+## M1-R4 transaction cleanup — explicit fourth-cycle extension
+
+The owner approved `CS-LITE-CAPTURE-RELIABILITY-M1-R4` revision 1 for one bounded
+correction/test/review cycle after M1-R3's source-only browser review returned
+**NEEDS_CHANGES**. That review checked supplied public excerpts at
+`0ecf0e92a8e810dabe306964a2680b9f58bdba9b`; it was not a CodeRabbit check, an
+entire-project audit or physical acceptance. It supported the hold's publication
+bound and custody/ordering properties but found one transaction-lifetime defect.
+
+The coordinator reproduced the defect using the actual extracted scan and a
+temporary file-backed WAL database: a successful INSERT followed by commit
+refusal left `in_transaction` true, the hold at H and one retained payload. A
+second connection failed with `database is locked`, including after a held poll.
+Fixture rollback released the lock. The old in-memory before-commit test supplied
+that rollback itself, obscuring the production omission.
+
+M1-R4 adds only failure cleanup around catalog publication: rollback the capture
+thread's transaction; if rollback refuses or leaves it active, close that thread's
+connection. The original catalog error still propagates when cleanup succeeds.
+No hold clearing, payload deletion/adoption, schema migration or automatic
+recovery is introduced. An already committed row is preserved. If rollback and
+close both refuse, cleanup reports uncertainty while the hold remains; tests do
+not imply storage or OS cleanup can always be forced. A closed capture connection
+is not reused while held; operator recovery remains separately scoped.
+
+The added file-backed two-connection regression first failed against the M1-R3
+source with `database is locked`, without any fixture rollback before the writer
+assertion. After correction, the approved commands passed **67** tests in
+`test_service`, `test_progress` and `test_inventory_catalog`, plus **16** in
+`test_export_committed`: **83 total**. Four new regressions cover failure before
+commit, failure after actual commit, uncertain INSERT, and rollback refusal with
+capture-connection closing. Each proves that the second writer can commit while
+the payload and H remain and later contexts make no copy. The after-commit case
+also checks the catalog row remains. Prior commit-failure assertions now verify
+service cleanup directly. No other source/test suites were rerun merely for the
+repository move.
+
+The source/test/docs candidate is carried by the same topic PR. Its actual head
+review and workflow evidence are recorded on that PR; these local results do not
+assert independent review or remote CI success. All four capture correction
+cycles remain spent; no automatic fifth cycle, merge, release or installation is
+authorized. No Pi/SSH, real payload, Google/cloud, service, USB, network, image,
+credential or deployment operation occurred. Normal-folder mode remains Off.
+Pi compatibility, power-loss behavior and the original N2 closing-capture refusal
+remain unqualified.

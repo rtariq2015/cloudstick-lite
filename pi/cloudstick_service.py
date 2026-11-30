@@ -290,6 +290,18 @@ def scan():
                         event("failure", "Capture file unavailable; retrying on a later scan")
                         continue
                     except BaseException:
+                        if commit_started:
+                            # Preserve H and the payload, but release this thread's
+                            # failed transaction so other catalog writers can run.
+                            try:
+                                db.rollback()
+                                if db.in_transaction:
+                                    raise RuntimeError('capture transaction still active')
+                            except BaseException:
+                                try:
+                                    db.close()
+                                except BaseException as cleanup_error:
+                                    raise RuntimeError('capture transaction cleanup uncertain; recovery review required') from cleanup_error
                         if copied and not commit_started:
                             copies[0].discard()
                         raise

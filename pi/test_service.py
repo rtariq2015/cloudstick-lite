@@ -521,6 +521,7 @@ class CaptureReliabilityTests(unittest.TestCase):
         for committed in (False, True):
             with self.subTest(committed=committed):
                 class UncertainDatabase:
+                    def __getattr__(self, name): return getattr(actual, name)
                     def execute(self, sql, *args):
                         if not committed and sql.startswith('insert into versions'):
                             raise sqlite3.OperationalError('synthetic uncertain insert')
@@ -542,6 +543,7 @@ class CaptureReliabilityTests(unittest.TestCase):
         self.prepare()
         actual = self.db
         class RejectInserts:
+            def __getattr__(self, name): return getattr(actual, name)
             def execute(self, sql, *args):
                 if sql.startswith('insert into versions'):
                     raise sqlite3.OperationalError('synthetic insert failure')
@@ -575,13 +577,14 @@ class CaptureReliabilityTests(unittest.TestCase):
         self.prepare()
         actual = self.db
         class UncertainCommit:
+            def __getattr__(self, name): return getattr(actual, name)
             def execute(self, *args): return actual.execute(*args)
             def commit(self):
                 if after_commit: actual.commit()
                 raise sqlite3.OperationalError('synthetic commit failure')
         self.ns['db'] = UncertainCommit()
         with self.assertRaises(sqlite3.OperationalError): self.ns['scan']()
-        if not after_commit: actual.rollback()
+        self.assertFalse(actual.in_transaction)  # Service cleanup, not fixture rollback.
         self.assertEqual(len(self.rows()), int(after_commit))
         self.assertEqual(len(list(self.store.iterdir())), 1)
         self.assert_held_across_restart()
@@ -591,6 +594,57 @@ class CaptureReliabilityTests(unittest.TestCase):
 
     def test_commit_failure_after_commit_holds_capture(self):
         self.commit_failure(True)
+
+    def transaction_failure(self, failure, *, rollback_refused=False):
+        actual = sqlite3.connect(self.root/'state.db', timeout=0)
+        actual.row_factory = sqlite3.Row
+        self.addCleanup(actual.close)
+        actual.executescript(SCHEMA); committed_ids(actual)
+        actual.execute('pragma journal_mode=WAL')
+        self.db = actual
+        self.ns['db'] = actual
+        other = sqlite3.connect(self.root/'state.db', timeout=0)
+        self.addCleanup(other.close)
+        self.prepare()
+        closed = []
+        class FailingDatabase:
+            def execute(self, sql, *args):
+                result = actual.execute(sql, *args)
+                if failure == 'insert' and sql.startswith('insert into versions'):
+                    raise sqlite3.OperationalError('synthetic uncertain INSERT')
+                return result
+            def commit(self):
+                if failure == 'after_commit': actual.commit()
+                raise sqlite3.OperationalError('synthetic uncertain commit')
+            def rollback(self):
+                if rollback_refused: raise sqlite3.OperationalError('synthetic rollback refusal')
+                actual.rollback()
+            def close(self):
+                actual.close(); closed.append(True)
+            def __getattr__(self, name): return getattr(actual, name)
+        self.ns['db'] = FailingDatabase()
+        with self.assertRaises(sqlite3.OperationalError): self.ns['scan']()
+        # No fixture rollback: production cleanup must free the writer lock.
+        other.execute("insert into events values(0,'synthetic','second writer')")
+        other.commit()
+        self.assertEqual(other.execute('select count(*) from versions').fetchone()[0],
+                         int(failure == 'after_commit'))
+        self.assertEqual(bool(closed), rollback_refused)
+        if not closed: self.assertFalse(actual.in_transaction)
+        self.assertEqual(len(list(self.store.iterdir())), 1)
+        self.assert_held_across_restart()
+
+    def test_failed_commit_releases_transaction_for_second_writer(self):
+        self.transaction_failure('before_commit')
+
+    def test_committed_then_failed_commit_preserves_row_and_releases_writer(self):
+        self.transaction_failure('after_commit')
+
+    def test_uncertain_insert_releases_transaction_for_second_writer(self):
+        self.transaction_failure('insert')
+
+    def test_rollback_refusal_closes_only_capture_connection(self):
+        self.transaction_failure('before_commit', rollback_refused=True)
 
     def test_uncertain_publication_holds_capture(self):
         from progress import _CreatedCopy
@@ -668,6 +722,7 @@ class CaptureReliabilityTests(unittest.TestCase):
         moved = self.root/'owned-hold'
         actual = self.db
         class ReplaceAtCommit:
+            def __getattr__(self, name): return getattr(actual, name)
             def execute(self, *args): return actual.execute(*args)
             def commit(self):
                 actual.commit()
