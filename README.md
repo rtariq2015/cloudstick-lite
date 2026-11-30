@@ -28,7 +28,6 @@ Wi-Fi selection and local browser remain part of the design.
 | M1 — capture integrity fixes | Merged; not installed on the Pi | [PR #5](https://github.com/rtariq2015/cloudstick-lite/pull/5), 84 local tests |
 | Visual project guide | Merged | [PR #6](https://github.com/rtariq2015/cloudstick-lite/pull/6), workflow/progress images and file navigation |
 | STATUS-M2 — clear evidence in desktop status | Merged; not installed | [GitHub milestone](https://github.com/rtariq2015/cloudstick-lite/milestone/1), 21 controls tests; [PR #7](https://github.com/rtariq2015/cloudstick-lite/pull/7), Pullfrog review found no new issues |
-
 | HANDOFF-PLAN-R1 — define the next qualification | Proposal only; no device action | [GitHub milestone](https://github.com/rtariq2015/cloudstick-lite/milestone/2), [proposed acceptance](roadmap.md#proposed-capture-handoff-checkpoint) |
 
 A merged source change is not an installation or physical qualification. The
