@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+profile="$HOME/.cloudstick-desktop/rclone.conf"
+umask 077
+backup="$HOME/.cloudstick-desktop/rclone.before-login-$(date +%s).conf"
+cp --no-clobber -- "$profile" "$backup"
+exec /usr/bin/timeout 300s /usr/local/libexec/cloudstick-desktop/desktop-rclone --config "$profile" config reconnect DesktopDrive:

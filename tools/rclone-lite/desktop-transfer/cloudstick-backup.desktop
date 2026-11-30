@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CloudStick Backup
+Comment=View automatic backup status and Google account settings
+Exec=/usr/bin/python3 -I /usr/local/libexec/cloudstick-desktop/backup-controls.py
+Icon=cloudstick-backup
+Terminal=false
+Categories=Utility;

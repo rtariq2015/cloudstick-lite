@@ -1,0 +1,11 @@
+[Unit]
+Description=Schedule the single CloudStick folder backup worker
+
+[Timer]
+OnBootSec=60s
+OnUnitActiveSec=60s
+AccuracySec=2s
+Unit=cloudstick-folder-backup.service
+
+[Install]
+WantedBy=timers.target
