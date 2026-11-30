@@ -1,0 +1,17 @@
+# Generated only after checking the exact base unit and its installed image deny.
+[Service]
+ExecStart=
+ExecStart=/usr/bin/python3 -I -S /opt/cloudstick-lite/live_launcher.py
+OpenFile=/var:host-var:read-only
+InaccessiblePaths=
+InaccessiblePaths=@PRESERVED_DENIES@
+InaccessiblePaths=-/var/backups/cloudstick /etc/cloudstick-lite/controller.json /var/lib/cloudstick-lite/config /var/lib/cloudstick-lite/control
+TemporaryFileSystem=/var/cloudstick:ro
+BindReadOnlyPaths=/var/cloudstick/state.db
+BindReadOnlyPaths=-/var/cloudstick/state.db-wal -/var/cloudstick/state.db-shm
+BindReadOnlyPaths=/var/cloudstick/versions
+ReadOnlyPaths=/etc/cloudstick-lite/live-export.json
+ReadOnlyPaths=/tmp /var/tmp
+ReadWritePaths=
+ReadWritePaths=/var/lib/cloudstick-lite/published /var/lib/cloudstick-lite/locks/export.lock
+ReadOnlyPaths=/var/lib/cloudstick-lite/staging

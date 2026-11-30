@@ -1,0 +1,31 @@
+[Unit]
+Description=CloudStick outbound retained-file access
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/cloudstick-retained
+ExecStart=/usr/bin/python3 -B /opt/cloudstick-retained/retained_agent.py
+Restart=on-failure
+RestartSec=30
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+Environment=PYTHONDONTWRITEBYTECODE=1
+NoNewPrivileges=true
+CapabilityBoundingSet=
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadOnlyPaths=/var/cloudstick /etc/cloudstick
+ReadWritePaths=/var/cloudstick/transfer-runtime
+InaccessiblePaths=-/piusb.img -/mnt/cloudstick_ro
+[Install]
+WantedBy=multi-user.target

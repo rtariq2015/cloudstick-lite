@@ -1,0 +1,20 @@
+[Unit]
+Description=CloudStick remote command agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/bin/python3 /opt/cloudstick-remote/remote_agent.py
+Restart=on-failure
+RestartSec=15
+UMask=0077
+Environment=PYTHONDONTWRITEBYTECODE=1
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only
+ReadOnlyPaths=/etc/cloudstick
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Publish newly committed versions in bounded batches
+
+[Timer]
+OnBootSec=30
+OnUnitInactiveSec=30
+AccuracySec=5
+Unit=cloudstick-lite-export.service
+
+[Install]
+WantedBy=timers.target

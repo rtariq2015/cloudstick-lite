@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.zip
+*.conf
+controller.json
+private-*.log

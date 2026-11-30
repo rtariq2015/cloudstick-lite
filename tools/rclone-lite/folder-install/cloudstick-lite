@@ -1,0 +1,6 @@
+#!/bin/sh
+# Run from the reviewed, root-owned distribution. Keep the pin outside its manifest.
+set -eu
+kit_directory=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+exec /usr/bin/python3 -IBS "$kit_directory/install.py" "$@" \
+    --manifest "$kit_directory/release.json" --manifest-sha256 'ab816d0eb82278f8c7f471eba9f035d894fa5c368a041ceb329d345971efe1cf'
