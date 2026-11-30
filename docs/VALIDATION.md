@@ -289,3 +289,53 @@ authorized. No Pi/SSH, real payload, Google/cloud, service, USB, network, image,
 credential or deployment operation occurred. Normal-folder mode remains Off.
 Pi compatibility, power-loss behavior and the original N2 closing-capture refusal
 remain unqualified.
+
+## M1-R5 snapshot size guard — explicit fifth capture-cycle extension
+
+The owner approved `CS-LITE-CAPTURE-RELIABILITY-M1-R5` revision 1 for the single
+reproduced size-consistency gap at `83fd975ad63d83a9eeabc3747547ad3aad2d6b18`.
+This fifth capture cycle does not revive the older exhausted R5 physical/fixture
+approaches. All inherited counters and the first four capture cycles stay spent.
+
+The preceding CodeRabbit review completed at that exact head and posted five
+comments; its successful check recorded completion, not acceptance. The R4
+transaction-release target passed its two-connection cases. A separate actual-scan
+probe reproduced a catalog size of 15 for a 21-byte retained payload when the
+source grew before hashing/copying and later returned to its original size/mtime.
+The retained checksum matched its bytes; size metadata was inconsistent.
+
+M1-R5 adds one comparison of the verified owned descriptor's size with the initial
+source stat before publication. It uses the existing change-detection branch to
+close the rejected anonymous copy, mark inventory incomplete and retry later.
+No new payload naming, publication state, recovery, cache API or framework exists.
+The new regression first failed on M1-R4 because the inconsistent file was
+cataloged. With the guard, only the later stable file is initially retained,
+the hold remains clear after that successful capture, and the original source
+later captures with the correct bytes, size and checksum. This uses synthetic
+files and restored synthetic timestamps only.
+
+The approved commands passed **68** tests in `test_service`, `test_progress` and
+`test_inventory_catalog`, plus **16** in `test_export_committed`: **84 total**.
+The associated PR records its actual-head independent review; these local counts
+do not assert an external-review or remote-workflow pass.
+
+Other R4 comments were classified without expanding this correction: the direct
+hold-helper first-use race requires concurrent ungated callers, while the sole
+production scan call is inside `backup_iteration` and `desktop_mode.backup_cycle`
+with its exclusive cross-process backup lock. CodeRabbit subsequently withdrew
+that finding as a current-path blocker in its PR clarification; no general
+concurrent-helper contract is claimed. The cached closed connection
+concerns a future in-process recovery that clears H; current held scans cannot
+reuse it, and recovery remains separately scoped. Primary-error reporting after
+uncertain publication and specificity of the older repeat-INSERT assertion are
+smaller deferred items. Payload/H preservation and actual 83/84 local passes are
+not converted into claims about those deferred guarantees.
+
+One bounded external review uses the available included CodeRabbit allowance or
+the already owner-selected ChatGPT browser when that allowance is unavailable;
+there is no duplicate review, new tool installation or paid continuation. All five
+capture correction cycles are used. No automatic sixth cycle, merge or Pi update
+follows. No Pi/SSH, real payload, Google/cloud, service, USB, network, image,
+credential, installer, release or deployment operation occurred. Normal-folder
+mode remains Off; Pi compatibility, power-loss behavior and the unresolved N2
+closing-capture gate still need separately scoped evidence and authorization.

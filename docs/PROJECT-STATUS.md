@@ -21,7 +21,23 @@ batch review PRs #3/#4 are closed and their follow-ups removed. No application
 fixes, tests or live operations followed from this review. This source baseline
 does not resolve the N2 physical recovery evidence gap below.
 
-## M1-R4 transaction cleanup — local checks passed, review required
+## M1-R5 snapshot size guard — local checks passed, review required
+
+The owner approved a fifth capture-correction cycle limited to the reproduced
+catalog-size mismatch. The verified anonymous payload must now match the initial
+source size as well as its digest and the final source metadata before publication.
+A mismatch uses the existing rejection/incomplete/retry path; no new lifecycle or
+recovery mechanism was added.
+
+The new synthetic grow/copy/restore-metadata regression failed on M1-R4 and passes
+with the guard. All **84** local tests passed: 68 service/helper/catalog and 16
+exporter tests. The test also proves later-file progress, no rejected named copy,
+and correct size/checksum when the source becomes genuinely stable. The PR records
+actual-head review separately. Smaller diagnostic/test-review items and conditional
+in-process recovery/concurrent-helper concerns remain explicitly deferred. No
+sixth cycle, merge or Pi installation is authorized. Normal-folder mode stays Off.
+
+## M1-R4 transaction cleanup — target fixed, further size-check gap found
 
 The owner explicitly approved one fourth capture-correction cycle for the sole
 remaining M1-R3 browser-review blocker. The persistent hold prevented repeated

@@ -258,7 +258,8 @@ def scan():
                         # Verify the actual local snapshot, not just the earlier USB read.
                         local_sha, local_md5 = hashes_measured(copies[0].fd, lambda done, total: pulse("reading", done, total, path=rel))
                         after = source_stat(full)
-                        if local_sha != sha or (after.st_size, after.st_mtime) != key:
+                        if (local_sha != sha or (after.st_size, after.st_mtime) != key
+                                or os.fstat(copies[0].fd).st_size != st.st_size):
                             copies[0].discard()
                             complete = inventory_complete = False
                             entry.update(size=after.st_size, modifiedAt=int(after.st_mtime * 1000), settled=False)

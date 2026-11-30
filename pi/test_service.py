@@ -425,6 +425,39 @@ class CaptureReliabilityTests(unittest.TestCase):
         self.assert_incomplete()
         self.assertTrue(self.ns['seen'].last_complete)  # Traversal itself succeeded.
 
+    def test_grown_copy_with_restored_source_metadata_is_rejected_then_retried(self):
+        self.prepare()
+        source = self.usb/'a.txt'
+        original, before = source.read_bytes(), source.stat()
+        grown, restored = False, False
+        def changing(path, progress):
+            nonlocal grown, restored
+            if type(path) is not int and str(path) == str(source) and not grown:
+                source.write_bytes(original + b'-grown')
+                grown = True
+            result = hashes_measured(path, progress)
+            if type(path) is int and grown and not restored:
+                source.write_bytes(original)
+                os.utime(source, ns=(before.st_atime_ns, before.st_mtime_ns))
+                restored = True
+            return result
+        self.ns['hashes_measured'] = changing
+        self.ns['scan']()
+        self.assertTrue(grown and restored)
+        self.assertEqual([r['path'] for r in self.rows()], ['z-next.txt'])
+        self.assertEqual([p.name for p in self.store.iterdir()], ['v1_test_123_z-next.txt'])
+        self.assertEqual((self.root/'state.db.capture-hold').read_bytes(), b'C')
+        self.assertFalse(self.ns['usb_inventory']['complete'])
+        self.assert_incomplete()
+        self.ns['hashes_measured'] = hashes_measured
+        self.ns['scan']()  # The genuinely stable original can now be captured.
+        self.assertEqual(len(list(self.store.iterdir())), 2)
+        row = next(r for r in self.rows() if r['path'] == 'a.txt')
+        payload = Path(row['local'])
+        self.assertEqual(payload.read_bytes(), original)
+        self.assertEqual(row['size'], payload.stat().st_size)
+        self.assertEqual(row['sha256'], hashlib.sha256(original).hexdigest())
+
     def test_mid_copy_file_local_failure_cleans_up_and_continues(self):
         import errno
         self.prepare()
