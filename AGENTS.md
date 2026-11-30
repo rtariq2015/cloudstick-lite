@@ -58,3 +58,38 @@ attempt counts; never restart a spent approach merely because this repo is new.
   private recovery materials untracked. Review content before each publication.
 - The source-repository Lovable application is not this project's frontend. Do not
   recreate its database, hosted dashboard or original custom CloudStick website.
+
+## Owner-requested automatic coordination — 2026-11-30
+
+This section applies to CloudStick Lite only. The owner wants the coordinator to
+handle review conversations and routine continuation without acting as a courier
+or checking GitHub personally. It preserves exact device/data protections and all
+spent attempt counts.
+
+- The coordinator sends scoped review requests and questions directly through
+  the existing GitHub integration or configured reviewer interface, reads the
+  replies/checks/threads, evaluates evidence and reports the outcome to the owner.
+  Pullfrog is the current reviewer; CodeRabbit may be consulted when available
+  and useful. Do not request duplicate reviews without a concrete unresolved need.
+- During an active approved run, continue dependency-ready routine work and exact
+  approved package steps automatically. Approve routine in-scope plan/check/review
+  steps internally; do not ask the owner to repeat approvals already recorded.
+  Reviewer advice is evidence to evaluate, not authority to expand execution.
+- Group any newly required protected operations into one concrete package with
+  exact commands, resources, privileges, hashes, limits, acceptance and recovery.
+  Finish permitted preparation and review before presenting that package once.
+  Preserve first-refusal stops and existing correction/retry limits. General
+  automation preferences do not identify or approve unspecified live operations.
+- For sudo authentication, prepare command-specific passwordless access only for
+  the exact reviewed maintenance entry points, instead of saving a password.
+  Privileged entry points and dependencies must be protected from caller changes
+  and must not accept arbitrary commands, paths or caller-controlled code.
+  Define backup, syntax validation and recovery before a sudoers change. Enabling
+  the rule is itself a sensitive change requiring an exact approved setup package.
+  This policy does not install a rule, store credentials or grant a root shell.
+- The coordinator reports meaningful results and genuine blockers; the owner need
+  not relay messages between reviewers or monitor GitHub. Automatic continuation
+  describes work in an active run using existing tools, not a new always-running
+  daemon or a guarantee of unattended authentication.
+- Existing merge, release and deployment boundaries remain. A reviewer may post
+  comments/verdicts; it must not merge, push fixes or approve new physical scope.
