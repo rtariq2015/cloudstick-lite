@@ -10,6 +10,44 @@ The installed Pi still uses its original software. The normal-folder candidate
 was **never copied into the installed application** during the latest N1/N2
 windows. Moving repositories performs no Pi, USB, network, account or service work.
 
+## Source-review checkpoint — November 30, 2026
+
+The [source-review baseline](VALIDATION.md#source-review-baseline--november-30-2026)
+pins commit `15eee7bd530a344f02cc0d24a789d55691197b36`. CodeRabbit Agent reports full
+reads of 172 text files plus PNG inspection; the coordinator reconciled all 173
+paths and line counts. Its 14 findings are recorded as unvalidated source-review
+items, with applicability separated from installed-device evidence. Duplicate
+batch review PRs #3/#4 are closed and their follow-ups removed. No application
+fixes, tests or live operations followed from this review. This source baseline
+does not resolve the N2 physical recovery evidence gap below.
+
+## M1-R2 capture correction — local checks passed, proposed for review
+
+The separately approved second capture-repair cycle addresses the three M1
+review findings in the same four source/test files. Rejected copies remain
+unnamed until verification; closing the descriptor reclaims them without
+unlinking a pathname. Capture permissions are set before callbacks, and only
+identified source read failures may continue. Destination failures stop.
+
+All **65** agreed laptop tests passed, including regressions that first reproduced
+the cleanup race, hardlink mode change and destination-error continuation in M1.
+The scoped topic PR carries the source, tests and this status; its current-head
+CodeRabbit review is the review record and is not inferred from local tests.
+The correction requires Linux anonymous temporary-file publication support,
+which was exercised on the laptop only. It has not been installed on the Pi.
+Both capture-repair cycles are used; no automatic third cycle or merge follows.
+
+## M1 capture repair — first cycle blocked by safety review
+
+The owner-approved single laptop-only M1 cycle reproduced the long-name and
+uncommitted-copy issues, prepared a scoped local repair, and passed all 60 agreed
+tests. Its one CodeRabbit diff review returned **NEEDS_CHANGES** for cleanup
+replacement races, hardlink mode-change ordering, and destination-error
+classification. [M1 validation](VALIDATION.md#m1-capture-repair-cycle--local-checks-pass-review-not-accepted)
+records the limits. The patch is retained only in its isolated worktree and is
+not accepted for publication or installation. The cycle is used; no further
+correction, Pi action or normal-folder activation follows automatically.
+
 ## Last observed physical outcome
 
 - Existing writable USB/capture and scheduled Rclone backup have earlier synthetic

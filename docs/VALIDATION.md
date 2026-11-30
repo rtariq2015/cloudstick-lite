@@ -51,3 +51,150 @@ were verified; apparent credential literals were synthetic values, placeholders
 or configuration-handling logic. Actual reviewer header: `gpt-6.1-sol`, medium,
 read-only sandbox, approvals never. It performed no network or device operation.
 Private repository visibility is checked separately after creation.
+
+## Source-review baseline — November 30, 2026
+
+Baseline ID: `CS-LITE-SOURCE-REVIEW-BASELINE-20261130`.
+Reviewed commit: `15eee7bd530a344f02cc0d24a789d55691197b36`.
+Reviewed Git tree: `995e8501238e74ce9668358724302804dc95fe9c`.
+Later CodeRabbit configuration and documentation changes are outside this pinned
+snapshot. The baseline records the source as reviewed; it is not a known-good
+runtime, release qualification or physical recovery result.
+
+CodeRabbit Agent reported end-to-end reads of all **172 tracked text files**
+(30,160 lines) and visual inspection of the **one PNG**, across the initial review
+and two coverage continuations. All **173 tracked paths** are accounted for,
+including 163 under `pi/` and `tools/`. The coordinator independently reconciled
+every reported path and line count against the pinned Git tree. That reconciliation
+verifies the coverage inventory, not the external agent's reasoning or the
+correctness of its findings. The first continuation's incomplete and clipped
+coverage record is retained; the final completion delta resolves its unread ranges.
+
+The external review reported **14 distinct findings requiring validation**:
+
+| ID | Component / applicability | Reported issue |
+| --- | --- | --- |
+| SR-01 | Capture source | A long retained basename can abort the scan and repeatedly skip later files. |
+| SR-02 | Uninstalled normal-folder candidate | A stale complete inventory can remain eligible after capture stops observing. |
+| SR-03 | Capture source | Rejected or partial retained copies can consume storage without committed catalog rows. |
+| SR-04 | Desktop/native backup source | An account-switch race can attribute the old destination's status to the new selection. |
+| SR-05 | Uninstalled normal-folder candidate | Interrupted retirement can leave subsequent cycles blocked. |
+| SR-06 | Archive verification; conditional | Download verification can match a corrupted local publication without proving the original capture digest. |
+| SR-07 | Archive destination; conditional | Verification history may survive replacement of the actual Drive child folder under the same path. |
+| SR-08 | Historical Setup | An OAuth child without a completion deadline can leave Setup busy indefinitely. |
+| SR-09 | Historical clock test | Its imported clock-recovery dependency is absent from this source snapshot. |
+| SR-10 | Historical retained producer; conditional | Chunk transport does not itself establish the committed whole-file digest or handle every short-read case. |
+| SR-11 | Historical remote command agent; conditional | A command can be repeated after result delivery fails and the server redelivers its ID. |
+| SR-12 | Historical folder installer draft | Removing the active transaction marker before timer enablement leaves a crash-recovery gap. |
+| SR-13 | Historical normal staging installer | A durable temporary journal file can be rejected by recovery after an interrupted save. |
+| SR-14 | Pi installer tests; invocation-dependent | Direct execution starts the test runner before later suites are defined, omitting those suites. |
+
+These are attributed review findings, not independently reproduced failures or
+claims about the installed Pi. Their applicability and existing protections need
+scoped verification before any fix. Full reports, coverage records and task receipts
+remain in the owner's private coordinator evidence; no raw task transcript,
+credentials or device evidence is included here. Redundant batch review PRs #3
+and #4 were closed without merging, and their scheduled follow-ups were removed.
+
+The review ran no tests or application code and performed no Pi/Google operations
+or application edits. Main remained at the reviewed commit at completion. The
+exact N2 `MAINTENANCE_READINESS_REFUSED` predicate remains unknown; complete fresh
+post-recovery capture acceptance is still unproven. Normal-folder mode remains
+Off. All inherited correction and physical attempt counters remain spent.
+
+Use this pinned baseline and its finding IDs to assess later scoped changes.
+Validate a finding against the relevant source and existing tests before proposing
+a fix; any newly authorized change needs its own relevant validation. This record
+grants no implementation, publication, hardware-test or deployment authorization.
+
+## M1 capture repair cycle — local checks pass; review not accepted
+
+The owner approved `CS-LITE-CAPTURE-RELIABILITY-M1` revision 1 for one laptop-only
+implementation/validation/review cycle on top of
+`1e00f7aa99ecbb3e03714d4fdc4ffd11eb57ba1c`. Work is isolated on
+`rtariq2015/capture-reliability-m1`; no application changes were published or
+installed. The source snapshot manifest above remains the original import record.
+
+Two new synthetic tests first reproduced SR-01 (an oversized decorated filename
+aborts capture) and SR-03 (a rejected copy remains uncommitted on disk). The local
+candidate adds a bounded fallback for new oversized locators and guarded cleanup
+of attempt-owned copies. Ordinary retained names and original catalog metadata
+are preserved; existing retained files and rows are not migrated.
+
+After implementation, the approved commands passed: **44** tests in
+`test_service`, `test_progress`, `test_inventory_catalog`, and **16** in
+`test_export_committed`, for **60** total, including **14 new regression cases**.
+These use synthetic temporary files/databases and mocked integrations. A local
+pass does not prove Pi capture, cloud transfer or scanner acceptance.
+
+The single CodeRabbit diff review returned **NEEDS_CHANGES**. Coordinator source
+inspection agrees that the patch does not establish these required guarantees:
+
+1. A filename can be replaced between cleanup's identity check and unlink, so the
+   replacement can be removed. Pinning the parent alone does not close this window.
+2. A hardlink added during verification can receive a mode change before the
+   subsequent identity/link-count refusal.
+3. The broad file-local error handler can continue after a retained-destination
+   failure instead of stopping for a shared-storage problem.
+
+The new tests cover earlier identity replacement and copy callback failures, not
+these specific windows. The review findings were checked statically against the
+patch, not dynamically reproduced after review. **M1 is not accepted for
+publication or deployment.** The local patch is retained for reassessment; no
+automatic rollback or second correction cycle was performed. The one authorized
+M1 cycle is used. All older source/physical attempt counts remain spent.
+
+No Pi/SSH, Google/Drive, image, service, network, credential, billing or deployment
+operation occurred. Normal-folder mode remains Off, and the N2 closing capture
+predicate remains unresolved. Any further implementation requires a separately
+bounded correction decision; this result grants no follow-on authorization.
+
+## M1-R2 safety correction — laptop validation
+
+The owner approved `CS-LITE-CAPTURE-RELIABILITY-M1-R2` revision 1 as one additional
+bounded cycle on the retained M1 candidate. A later explicit owner instruction
+authorizes publishing the sanitized topic PR, updating repository status and
+obtaining CodeRabbit review of its actual head. No merge or deployment is granted.
+The first M1 patch, test evidence and rejected review remain preserved separately.
+
+Before correction, three deterministic synthetic regressions reproduced the M1
+replacement-at-unlink failure, hardlink mode change and continuation after a
+retained-parent disappearance. The correction changes only the existing copy
+lifecycle and error provenance:
+
+- A new retained copy uses Linux `O_TMPFILE` in the destination filesystem. It has
+  no pathname during copying and digest verification. Rejection closes the owned
+  anonymous descriptor; there is no check-then-unlink operation or orphan sweep.
+- Capture read-only permissions are established before the descriptor is exposed
+  to callbacks. No later mode change can alter a hardlink introduced during hashing.
+  An unexpected alias prevents publication and is preserved for review.
+- Verified data is linked to its final locator without replacement, then the
+  directory is synced. A collision preserves the existing destination. Any named
+  or uncertain publication/commit is retained, not automatically deleted.
+- Only failures tagged at actual source open/stat/read operations can continue as
+  file-local. Callback, retained-parent, destination write/flush/fsync, publication
+  and database failures stop. Inventory does not certify the failed scan as complete.
+
+The same approved commands passed **49** tests in `test_service`, `test_progress`
+and `test_inventory_catalog`, plus **16** in `test_export_committed`: **65 total**.
+These include long multibyte names, original metadata/history preservation,
+genuine mid-copy source failure, callback-error provenance, collisions, rejected
+copies, unexpected aliases, changed parents, uncertain commits and lack of
+anonymous-file support. The last case fails closed without a named-file fallback.
+Source, tests and this validation record are the scoped PR contents; the actual
+current-head CodeRabbit review/checks are recorded on that PR, not asserted here
+by the test count. No remote CI or hardware pass is implied.
+
+Compatibility is deliberately bounded: Linux `O_TMPFILE`, same-filesystem
+descriptor-based hard linking through `/proc/self/fd`, and directory syncing
+must be supported. The unprivileged synthetic laptop capability check passed.
+No Pi filesystem/kernel capability was collected or changed. The file lifecycle
+uses the Linux [documented anonymous-file publication method](https://man7.org/linux/man-pages/man2/open.2.html).
+Unsupported storage is refused; enabling or deploying this candidate remains a
+separate decision.
+
+This is the second capture implementation/test/review cycle. No automatic third
+cycle, normal-folder activation, installer work or live operation is authorized.
+The source-review baseline and its original findings remain historical evidence;
+this candidate does not explain the original N2 predicate or prove present device
+capture, downloaded backup integrity or scanner acceptance.

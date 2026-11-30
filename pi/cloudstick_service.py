@@ -81,6 +81,8 @@ def remount():
 
 seen = SeenCatalog(ThreadDatabase('/var/cloudstick/observations.db'))  # disk-backed size/mtime and monotonic quiet-window observations
 def scan():
+    import hashlib
+    from progress import SourceReadError, source_stat
     global activity, usb_inventory
     if usb_inventory:
         usb_inventory = dict(usb_inventory, complete=False)
@@ -138,35 +140,70 @@ def scan():
                 complete = False
             if not prev or prev[:2] != key: seen[rel] = (*key, now, stable_now); continue
             if stable_now - prev[3] < QUIET: continue
-            sha, md5 = hashes_measured(full, lambda done, total: pulse("reading", done, total, path=rel))
-            last = db.execute("select sha256, n from versions where path=? order by n desc limit 1", (rel,)).fetchone()
-            if last and last["sha256"] == sha:
-                try:
-                    observed.add(rel, size=st.st_size, modified_at=entry['modifiedAt'], settled=True, captured_n=last['n'])
-                except ValueError:
-                    inventory_complete = False
-                activity = None; continue
-            n = (last["n"] + 1) if last else 1
-            dst = os.path.join(VERS, os.path.dirname(rel), f"v{n}_{time.strftime('%Y%m%d-%H%M%S')}_{time.time_ns()}_{nm}")
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            copy_measured(full, dst, lambda done, total: pulse("capturing", done, total, path=rel))
-            # Verify the actual local snapshot, not just the earlier USB read.
-            local_sha, local_md5 = hashes_measured(dst, lambda done, total: pulse("reading", done, total, path=rel))
-            after = os.stat(full)
-            if local_sha != sha or (after.st_size, after.st_mtime) != key:
-                entry.update(size=after.st_size, modifiedAt=int(after.st_mtime * 1000), settled=False)
-                seen[rel] = (after.st_size, after.st_mtime, time.time(), time.monotonic())
-                try:
-                    observed.add(rel, size=after.st_size, modified_at=int(after.st_mtime * 1000), settled=False)
-                except ValueError:
-                    inventory_complete = False
+            copies, copied, commit_started = [], False, False
+            try:
+                sha, md5 = hashes_measured(full, lambda done, total: pulse("reading", done, total, path=rel))
+                last = db.execute("select sha256, n from versions where path=? order by n desc limit 1", (rel,)).fetchone()
+                if last and last["sha256"] == sha:
+                    try:
+                        observed.add(rel, size=st.st_size, modified_at=entry['modifiedAt'], settled=True, captured_n=last['n'])
+                    except ValueError:
+                        inventory_complete = False
+                    activity = None; continue
+                n = (last["n"] + 1) if last else 1
+                parent = os.path.join(VERS, os.path.dirname(rel))
+                os.makedirs(parent, exist_ok=True)
+                prefix = f"v{n}_{time.strftime('%Y%m%d-%H%M%S')}_{time.time_ns()}_"
+                name = prefix + nm
+                limit = os.pathconf(parent, 'PC_NAME_MAX')
+                if len(os.fsencode(name)) > limit:
+                    name = prefix + 'path_' + hashlib.sha256(os.fsencode(rel)).hexdigest()
+                    if len(os.fsencode(name)) > limit:
+                        raise ValueError('retained filename limit cannot hold capture identity')
+                dst = os.path.join(parent, name)
+                copy_measured(full, dst, lambda done, total: pulse("capturing", done, total, path=rel),
+                              on_created=copies.append)
+                copied = True
+                copies[0].verify()
+                # Verify the actual local snapshot, not just the earlier USB read.
+                local_sha, local_md5 = hashes_measured(copies[0].fd, lambda done, total: pulse("reading", done, total, path=rel))
+                after = source_stat(full)
+                if local_sha != sha or (after.st_size, after.st_mtime) != key:
+                    copies[0].discard()
+                    complete = inventory_complete = False
+                    entry.update(size=after.st_size, modifiedAt=int(after.st_mtime * 1000), settled=False)
+                    seen[rel] = (after.st_size, after.st_mtime, time.time(), time.monotonic())
+                    try:
+                        observed.add(rel, size=after.st_size, modified_at=int(after.st_mtime * 1000), settled=False)
+                    except ValueError:
+                        inventory_complete = False
+                    activity = None
+                    event("failure", "USB changed during capture; waiting for a stable snapshot")
+                    continue
+                sha, md5 = local_sha, local_md5
+                copies[0].verify()
+                copies[0].publish()
+                # A named payload is never automatically removed after publication,
+                # including uncertain INSERT/commit outcomes.
+                commit_started = True
+                db.execute("insert into versions(path,n,captured_at,size,sha256,md5,local,capture_id) values(?,?,?,?,?,?,?,?)",
+                           (rel, n, now, st.st_size, sha, md5, dst, str(uuid.uuid4()))); db.commit()
+            except SourceReadError:
+                if commit_started:
+                    raise
+                if copied and not commit_started:
+                    copies[0].discard()
+                complete = inventory_complete = False
                 activity = None
-                event("failure", "USB changed during capture; waiting for a stable snapshot")
+                event("failure", "Capture file unavailable; retrying on a later scan")
                 continue
-            sha, md5 = local_sha, local_md5
-            os.chmod(dst, 0o444)
-            db.execute("insert into versions(path,n,captured_at,size,sha256,md5,local,capture_id) values(?,?,?,?,?,?,?,?)",
-                       (rel, n, now, st.st_size, sha, md5, dst, str(uuid.uuid4()))); db.commit()
+            except BaseException:
+                if copied and not commit_started:
+                    copies[0].discard()
+                raise
+            finally:
+                for owned in copies:
+                    owned.close()
             try:
                 observed.add(rel, size=st.st_size, modified_at=entry['modifiedAt'], settled=True, captured_n=n)
             except ValueError:
