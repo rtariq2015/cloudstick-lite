@@ -1,59 +1,96 @@
 # CloudStick Lite
 
-Independent development repository for a Raspberry Pi Zero 2 W smart USB backup
-device. This separates the Lite source from the older CloudStick website project.
+A Raspberry Pi Zero 2 W smart USB backup project. A computer saves files to an
+ordinary writable USB drive; CloudStick retains versions locally, and optional
+native Rclone backup sends published copies to Google Drive. The Pi desktop,
+Wi-Fi selection and local browser remain part of the design.
 
-**Development candidate: not an installable or physically qualified release.**
-Moving the source does not install software, repair the Pi, reset failed-attempt
-budgets or prove a backup succeeded.
+> **Development candidate — not an installable or scanner-qualified release.**
+> One synthetic file's later retained version has been independently verified.
+> The first-version test failed. The newer capture fixes are not installed.
 
-## Product scope
-
-- Preserve ordinary writable USB mass storage and the existing capture engine.
-- Capture completed files into immutable retained versions without routine eject,
-  within the engine's demonstrated limits. Scanner qualification is separate.
-- Preserve optional native Rclone Google Drive backup and verification history.
-- Keep the graphical desktop, Wi-Fi selection and local browser on 512 MB hardware.
-- Reuse Rclone Browser and the existing backup controls for desktop operation.
-- Finish original-name `Files` organization with recoverable previous versions in
-  `History`, using the approved protected Current source and one-way native Rclone.
-
-The last item is **not installed or qualified**. Normal-folder mode remains Off.
-Remote internet access is deferred; net2ftp was abandoned. There is no active
-website, new catalog listener, universal installer or remote administration project.
+![CloudStick Lite workflow and the difference between snapshots, cloud verification and completed saves](docs/images/workflow.png)
 
 ## Start here
 
-1. [Current status](docs/PROJECT-STATUS.md)
-2. [Roadmap](roadmap.md)
-3. [Validation and inherited limits](docs/VALIDATION.md)
-4. [Component map](docs/COMPONENTS.md)
-5. [Working agreements](AGENTS.md)
+| What you want to know | Read this |
+| --- | --- |
+| What works, what failed and the current focus | [Project status](docs/PROJECT-STATUS.md) |
+| What happens next, in order | [Roadmap](roadmap.md) |
+| Where each engine component lives | [Component and file map](docs/COMPONENTS.md) |
+| What the tests actually establish | [Validation](docs/VALIDATION.md) |
+| How changes and device work are controlled | [Working agreements](AGENTS.md) |
 
-The immediate blocker is the closing fresh-capture check that refused during N2
-recovery. Its exact predicate remains unknown. The software update did not reach
-the file-copy step. Do not start another Pi installation or repeat a spent test.
+## What has been demonstrated
 
-## Source organization
+![Current progress, remaining readiness issue and later qualification stages](docs/images/progress.png)
 
-`pi/` contains the existing capture engine, shared dependencies, tests and historical
-setup/sidecar source. `tools/rclone-lite/` contains the Rclone integration, desktop
-controls, ordinary-folder candidate and earlier experiments. Their relative paths
-are preserved so the separation does not change code behavior.
+- **Source:** capture fixes in [PR #5](https://github.com/rtariq2015/cloudstick-lite/pull/5)
+  are merged; 84 local tests passed. These fixes remain **uninstalled on the Pi**.
+- **One real synthetic file:** the USB write/readback matched the original
+  4,096 bytes. Independent retained reads found an empty first version that
+  agrees with its catalog, followed by a second version matching the original
+  bytes and SHA-256.
+- **Still unresolved:** the test required the first version to match the complete
+  file, so that test remains failed. Why the device saw an empty first view is
+  unknown. This is not full capture, recovery, cloud or scanner acceptance.
 
-Several nested READMEs describe **historical experiments**, including old GUI and
-installer commands. They are retained for provenance, not current operating
-instructions. Use the component map and current status before running anything.
+## How to understand the engine
 
-No production config, credentials, USB image, database, retained payload, private
-execution packet, screenshots or raw terminal transcripts belong in this repo.
+The working design keeps automatic version capture and history, including
+intermediate and legitimate empty versions. A file can change again after a
+quiet observation. These results therefore mean different things:
+
+| Result | What it establishes |
+| --- | --- |
+| **Snapshot checked** | A particular retained version's bytes and checksum agree with its catalog and applicable capture checks. |
+| **Cloud copy verified** | A particular published copy passed a separate destination verification check. |
+| **Save completion confirmed** | A qualified workflow establishes that the writer finished and that the capture reader can see the final bytes. Otherwise completion is **unknown**. |
+
+These are the adopted evidence distinctions; consistent status-display changes
+are **not yet implemented or installed**. Quiet time, an active service or a
+verified older copy does not establish that an application finished its save.
+The merged source fixes keep the same quiet-window readiness rule; they are not
+a claimed fix for the empty first observation.
+
+## Find the files
+
+```text
+README.md                       Project overview and entry points
+roadmap.md                      Current work order
+AGENTS.md                       Working and approval rules
+docs/
+  PROJECT-STATUS.md             Current checkpoint and historical context
+  VALIDATION.md                 Evidence, failures and inherited limits
+  COMPONENTS.md                 Source responsibilities and navigation
+  images/                      Diagrams used on this page
+pi/                            Capture, inventory, retained versions and tests
+tools/rclone-lite/              Publication, native Rclone integration and tests
+  desktop-transfer/            Existing desktop backup controls
+```
+
+The [component map](docs/COMPONENTS.md) separates active source, uninstalled
+candidates and historical experiments. Source paths stay in place to preserve
+imports and frozen provenance. The old hosted website is outside this repository.
+
+## Use the documentation safely
+
+1. Read the current [status](docs/PROJECT-STATUS.md) before following a nested guide.
+2. Use the [component map](docs/COMPONENTS.md) to locate the relevant code and tests.
+3. Treat old installer, remote-access and GUI examples as historical unless the
+   current status explicitly qualifies them. **No installation command is
+   advertised yet.** Live operations require their exact approved scope.
+
+Normal-folder `Files` / `History` organization is **not installed** and remains
+Off. Remote internet administration and website/catalog work are deferred.
+Existing backups, credentials, retained versions and verification history must
+be preserved. Private configuration, payloads, recovery packets, screenshots
+and raw logs stay outside Git.
 
 ## Provenance
 
-Source was copied without application edits from
-[cloudstick-backup-hub PR #19](https://github.com/rtariq2015/cloudstick-backup-hub/pull/19),
-including the local uncommitted Lite candidate. The original repository and its
-history remain intact. [SOURCE-SNAPSHOT.json](docs/SOURCE-SNAPSHOT.json) records
-the original base and per-file hashes; it is not a release manifest.
-
-No installer command is advertised until hardware qualification passes.
+The source was separated from
+[cloudstick-backup-hub PR #19](https://github.com/rtariq2015/cloudstick-backup-hub/pull/19).
+The original repository remains preserved. [SOURCE-SNAPSHOT.json](docs/SOURCE-SNAPSHOT.json)
+records the unchanged initial import; later approved source changes have their
+own history. That frozen import manifest is not a release manifest.

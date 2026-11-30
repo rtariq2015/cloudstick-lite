@@ -339,3 +339,44 @@ follows. No Pi/SSH, real payload, Google/cloud, service, USB, network, image,
 credential, installer, release or deployment operation occurred. Normal-folder
 mode remains Off; Pi compatibility, power-loss behavior and the unresolved N2
 closing-capture gate still need separately scoped evidence and authorization.
+
+## Later single-file capture evidence — November 30, 2026
+
+This checkpoint supplements the historical records above. It does not rewrite
+N2 recovery, source-test results or a refused physical test into a pass. The
+installed original capture engine was used; merged M1 fixes remain uninstalled.
+
+| Observation | Result | Boundary |
+| --- | --- | --- |
+| Coordinated capture metadata check | The unchanged readiness predicate passed under the existing producer-cycle lock. | Current metadata only, not original N2 cause or retained-byte acceptance. |
+| First three local qualification windows | Stopped before any USB fixture write. | Their windows remain spent; diagnostic refusals are not product acceptance. |
+| Fourth qualification window: one synthetic host write | 4,096-byte write/readback matched the independent original SHA-256. | One new synthetic file only; no cloud test or installation. |
+| Fourth window: first-version criterion | Refused at the catalog comparison, before retained bytes were read. | The requirement for a matching first version remains failed. |
+| Follow-up catalog metadata | Version 1 recorded size 0; version 2 recorded size 4,096 and the expected SHA. | Catalog metadata alone did not establish retained contents. |
+| Independent retained version-2 read | Actual 4,096 bytes/SHA matched the original fixture and catalog; SSH exited 0 and disconnected. | One existing later snapshot only, not first-version or whole-engine acceptance. |
+| Independent retained version-1 inspection | Actual empty bytes matched its catalog size/SHA; SSH exited 0 and disconnected. | Confirms an empty retained snapshot; does not explain why that view qualified first. |
+
+The synthetic original SHA-256 was
+`3520e1784c73ab3afff7e538e9e9308682cfc954de0d60c1ae00b4438ca1aa76`.
+Only the allowlisted synthetic retained versions were opened by those inspections.
+No payload, live configuration, credentials, host details or raw transcript is
+included here. The follow-up reads made no new USB write or setting change.
+
+An offline extraction of the pinned installed scan, using actual local copy/hash,
+inventory and SQLite functions with controlled observation timing and a no-op
+remount, confirmed four ordinary-folder cases: quiet empty then full creates two
+versions; initially full creates a full first version; a legitimate empty file is
+retained; hidden full then rename creates a full first version. This did **not**
+reproduce USB/FAT/cache behavior or identify the physical root cause.
+
+The source uses unchanged size/mtime over a monotonic quiet interval as snapshot
+eligibility. The owner accepted observed-version retention with distinct snapshot,
+cloud verification and completed-save claims. A completed-save claim still needs
+a separately qualified writer-completion and reader-visibility boundary. No status
+implementation, source correction, installation or physical retest follows from
+this contract decision.
+
+Qualification windows used: **4**, with **1** synthetic host write. M1 correction
+cycles used: **5**; normal-folder cycles used: **2**. Older exhausted approaches and
+all prior receipts remain preserved. No new budget, full recovery, cloud/folder
+acceptance, scanner qualification or release is asserted by this documentation.
