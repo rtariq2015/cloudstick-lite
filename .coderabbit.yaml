@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+early_access: false
+tone_instructions: >-
+  Keep feedback concise and actionable. Prioritize concrete correctness,
+  security, data-integrity and recovery problems. Avoid speculative rewrites,
+  unrelated features and style-only changes.
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  poem: false
+  auto_approvals:
+    enabled: false
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+    base_branches:
+      - "^main$"
+  path_filters:
+    - "!**/.trail/**"
+    - "!**/graft/**"
+    - "!**/.venv/**"
+    - "!**/__pycache__/**"
+    - "!**/node_modules/**"
+    - "!**/dist/**"
+  path_instructions:
+    - path: "pi/**"
+      instructions: >-
+        Preserve writable USB behavior, image identity, original capture cutoff,
+        immutable retained versions, checksums and recovery. Flag concrete path
+        traversal, symlink, subprocess, concurrency and partial-write hazards.
+        Reuse the existing capture engine; do not propose a language rewrite,
+        new website, catalog listener or duplicate uploader. Source and tests
+        cannot establish current device health or physical acceptance.
+    - path: "tools/rclone-lite/**"
+      instructions: >-
+        Preserve native Rclone, selected destination, credentials, verification
+        history, exclusive ownership and recoverability. Normal-folder candidate
+        code is not installed or physically qualified. Check managed Files/History
+        boundaries, immutable archives, deletion/rename handling, stale metadata,
+        stop-state handling and failure cleanup. Never equate a checker refusal,
+        service-active observation or HTTP success with verified file capture.
+        Do not recommend live operations as an automatic diagnostic step.
+    - path: "**/test_*.py"
+      instructions: >-
+        Prefer existing frameworks and synthetic fixtures. Check meaningful
+        failure and recovery cases. Tests must not require real clinical files,
+        production credentials, cloud writes or Pi configuration changes.
+    - path: "**/*.md"
+      instructions: >-
+        Follow AGENTS.md and preserve historical evidence and spent attempt
+        counters. Distinguish source checks, mocks, laptop tests, synthetic Pi
+        qualification and scanner acceptance. Roadmaps are not authorization.
+        Keep private evidence and credentials outside Git. Do not treat the
+        repository separation as deployment or complete physical recovery.
+
+knowledge_base:
+  automatic_linking_mode: disabled
+  learnings:
+    scope: local
+  issues:
+    scope: local
+  pull_requests:
+    scope: local
+
+chat:
+  auto_reply: true
