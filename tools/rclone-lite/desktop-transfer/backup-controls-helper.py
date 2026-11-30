@@ -152,11 +152,28 @@ def desktop_identity(env, token):
 
 def status_for_record(status, record):
     try:
+        require(isinstance(status, dict) and isinstance(status.get('updated_at'), str))
         checked = datetime.datetime.fromisoformat(status['updated_at'].replace('Z', '+00:00')).timestamp()
         require(checked > record['selected_at'])
     except (ValueError, KeyError, TypeError):
         return {'outcome': 'waiting', 'updated_at': '', 'reason': ''}
+    # The existing producer supplies no qualified account/destination binding.
+    # A late result from the prior account can be newer than selected_at.
+    if status.get('outcome') in ('verified', 'up_to_date'):
+        return {'outcome': 'waiting', 'updated_at': status['updated_at'],
+                'reason': 'account_binding_unconfirmed'}
     return status
+
+
+def status_evidence(status):
+    """Describe this status view's evidence; do not collect or infer more."""
+    outcome = status.get('outcome') if isinstance(status, dict) else None
+    unbound = (outcome in ('verified', 'up_to_date') or
+               (isinstance(status, dict) and status.get('reason') == 'account_binding_unconfirmed'))
+    cloud_result = 'account_binding_unconfirmed' if unbound else None
+    return {'local_snapshot_integrity': 'not_observed_by_this_view',
+            'cloud_verification': cloud_result or 'not_confirmed_by_last_result',
+            'host_save_completion': 'unknown'}
 
 
 def turn_off(library, env):
@@ -280,7 +297,8 @@ def main():
         status = status_for_record(status, record)
         return {'result': 'status', 'account': record['account'], 'folder': 'CloudStick-Lite',
                 'enabled': cfg['enabled'], 'outcome': status.get('outcome', 'unknown'),
-                'updated_at': status.get('updated_at', ''), 'reason': status.get('reason', '')}
+                'updated_at': status.get('updated_at', ''), 'reason': status.get('reason', ''),
+                'evidence': status_evidence(status)}
     if action == 'off':
         turn_off(library, env)
         return {'result': 'off'}

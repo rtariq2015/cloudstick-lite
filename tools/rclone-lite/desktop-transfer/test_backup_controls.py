@@ -119,7 +119,7 @@ class ControlsTests(unittest.TestCase):
         record['selected_at'] = datetime.datetime.fromisoformat('2026-11-29T10:00:01+00:00').timestamp()
         self.assertEqual(helper.status_for_record(old, record)['outcome'], 'waiting')
         fresh = dict(old, updated_at='2026-11-29T10:00:02Z')
-        self.assertEqual(helper.status_for_record(fresh, record)['outcome'], 'up_to_date')
+        self.assertEqual(helper.status_for_record(fresh, record)['outcome'], 'waiting')
 
     def test_registry_seed_matches_actual_completed_recovery_proof(self):
         proof = {'schema': 1, 'principal': 'principal', 'folder_id': 'folder',
@@ -189,6 +189,115 @@ class ControlsTests(unittest.TestCase):
         self.assertFalse(any(c.args[0] in ('sync/copy', 'sync/sync', 'operations/delete') for c in calls))
         self.assertEqual(records['accounts']['new-principal']['state'], 'verified')
         self.assertTrue(library['publish_commit'].call_args.args[1]['enabled'])
+
+
+class StatusEvidenceTests(unittest.TestCase):
+    def value(self, outcome, **extra):
+        return dict(enabled=True, account='owner@example.com', folder='CloudStick-Lite',
+                    outcome=outcome, updated_at='', **extra)
+
+    def test_cloud_success_cannot_confirm_local_bytes_or_writer_completion(self):
+        status = {'outcome': 'verified', 'evidence': {
+            'local_snapshot_integrity': 'verified', 'host_save_completion': 'confirmed'}}
+        evidence = helper.status_evidence(status)
+        self.assertEqual(evidence['cloud_verification'], 'account_binding_unconfirmed')
+        self.assertEqual(evidence['local_snapshot_integrity'], 'not_observed_by_this_view')
+        self.assertEqual(evidence['host_save_completion'], 'unknown')
+        rendered = ui.summary(self.value('verified', evidence=status['evidence']))
+        self.assertIn('unconfirmed for this account', rendered)
+        self.assertIn('Local snapshot integrity: Not checked by this view', rendered)
+        self.assertIn('Host save completion: Unknown', rendered)
+        self.assertNotIn('completion: Confirmed', rendered)
+
+    def test_up_to_date_is_not_a_new_verification(self):
+        evidence = helper.status_evidence({'outcome': 'up_to_date'})
+        self.assertEqual(evidence['cloud_verification'], 'account_binding_unconfirmed')
+        rendered = ui.summary(self.value('up_to_date'))
+        self.assertIn('unconfirmed for this account', rendered)
+        self.assertNotIn('passed verification', rendered)
+
+    def test_previous_account_success_cannot_become_current_evidence(self):
+        import datetime
+        status = helper.status_for_record(
+            {'outcome': 'verified', 'updated_at': '2026-11-29T10:00:00Z'},
+            {'selected_at': datetime.datetime.fromisoformat('2026-11-29T10:00:01+00:00').timestamp()})
+        self.assertEqual(status['outcome'], 'waiting')
+        self.assertEqual(helper.status_evidence(status)['cloud_verification'],
+                         'not_confirmed_by_last_result')
+        rendered = ui.summary(self.value(status['outcome']))
+        self.assertNotIn('passed verification', rendered)
+        self.assertIn('Host save completion: Unknown', rendered)
+
+    def test_missing_unknown_or_malformed_outcomes_do_not_create_success(self):
+        for outcome in (None, 'unknown', 'unexpected', ['verified']):
+            with self.subTest(outcome=outcome):
+                status = {} if outcome is None else {'outcome': outcome}
+                self.assertEqual(helper.status_evidence(status)['cloud_verification'],
+                                 'not_confirmed_by_last_result')
+                rendered = ui.summary(self.value(outcome))
+                self.assertNotIn('passed verification', rendered)
+                self.assertIn('Host save completion: Unknown', rendered)
+
+    def test_projection_and_render_do_not_collect_or_expose_more_data(self):
+        private = 'PRIVATE_SYNTHETIC_DETAIL'
+        value = self.value('blocked', reason=private, job_id=private, path=private)
+        with (mock.patch.object(helper.subprocess, 'run', side_effect=AssertionError('no process')),
+              mock.patch.object(helper, 'load', side_effect=AssertionError('no private library'))):
+            evidence = helper.status_evidence(value)
+            rendered = ui.summary(value)
+        self.assertNotIn(private, json.dumps(evidence))
+        self.assertNotIn(private, rendered)
+
+    def test_status_reply_uses_selected_account_result_without_more_IO(self):
+        import datetime
+        record = {'account': 'owner@example.com', 'destination': 'Drive:CloudStick-Lite',
+                  'state': 'verified', 'selected_at': datetime.datetime.fromisoformat(
+                      '2026-11-29T10:00:01+00:00').timestamp()}
+        for checked, expected in [('2026-11-29T10:00:00Z', 'not_confirmed_by_last_result'),
+                                  ('2026-11-29T10:00:02Z', 'account_binding_unconfirmed')]:
+            with self.subTest(checked=checked):
+                env = {'cfg': {'enabled': True, 'destination': record['destination']},
+                       'state': Path('/synthetic'), 'read': mock.Mock(return_value={
+                           'outcome': 'verified', 'updated_at': checked})}
+                with (mock.patch.object(helper.resource, 'setrlimit'),
+                      mock.patch.object(helper, 'load', return_value=({}, env)),
+                      mock.patch.object(helper, 'registry', return_value={'accounts': {'id': record}}),
+                      mock.patch.object(helper.sys, 'argv', ['helper', 'status']),
+                      mock.patch.object(helper.subprocess, 'run', side_effect=AssertionError('no process'))):
+                    response = helper.main()
+                self.assertEqual(response['evidence']['cloud_verification'], expected)
+                self.assertEqual(response['evidence']['host_save_completion'], 'unknown')
+                env['read'].assert_called_once_with(Path('/synthetic/last-status.json'))
+
+    def test_review_late_prior_account_result_is_not_attributed_by_timestamp(self):
+        import datetime
+        record = {'selected_at': datetime.datetime.fromisoformat(
+            '2026-11-29T10:00:01+00:00').timestamp(), 'destination': 'New:CloudStick-Lite'}
+        late = {'outcome': 'verified', 'updated_at': '2026-11-29T10:00:02Z',
+                'destination': 'Old:CloudStick-Lite'}
+        filtered = helper.status_for_record(late, record)
+        self.assertEqual(filtered['outcome'], 'waiting')
+        self.assertEqual(filtered['reason'], 'account_binding_unconfirmed')
+        # Arbitrary extra fields are not a qualified producer binding either.
+        late['destination'] = record['destination']
+        self.assertEqual(helper.status_for_record(late, record)['outcome'], 'waiting')
+
+    def test_review_malformed_timestamp_returns_safe_status_through_helper(self):
+        record = {'account': 'owner@example.com', 'destination': 'Drive:CloudStick-Lite',
+                  'state': 'verified', 'selected_at': 1.0}
+        for checked in (None, 123, 1.5, [], {}):
+            with self.subTest(checked=checked):
+                env = {'cfg': {'enabled': True, 'destination': record['destination']},
+                       'state': Path('/synthetic'), 'read': mock.Mock(return_value={
+                           'outcome': 'verified', 'updated_at': checked})}
+                with (mock.patch.object(helper.resource, 'setrlimit'),
+                      mock.patch.object(helper, 'load', return_value=({}, env)),
+                      mock.patch.object(helper, 'registry', return_value={'accounts': {'id': record}}),
+                      mock.patch.object(helper.sys, 'argv', ['helper', 'status']),
+                      mock.patch.object(helper.subprocess, 'run', side_effect=AssertionError('no process'))):
+                    response = helper.main()
+                self.assertEqual(response['outcome'], 'waiting')
+                self.assertEqual(response['evidence']['host_save_completion'], 'unknown')
 
 
 if __name__ == '__main__':
