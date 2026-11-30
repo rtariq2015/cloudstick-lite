@@ -1,9 +1,9 @@
 # Current project status
 
-## STATUS-M2 — local status checks passed, not installed
+## STATUS-M2 — merged, not installed
 
 [GitHub milestone: STATUS-M2](https://github.com/rtariq2015/cloudstick-lite/milestone/1)
-tracks the source candidate, review and owner merge decision. The owner approved
+is closed for source delivery. The owner approved
 this limited local feature and its documentation/PR publication separately from
 all prior capture corrections and physical tests.
 
@@ -14,7 +14,12 @@ adds a conservative evidence object after status filtering. The current producer
 has no qualified account binding, so recorded success remains **unconfirmed for
 the selected account**, even with a newer timestamp. Malformed timestamps fall
 back safely. CodeRabbit Agent review identified both cases; the one permitted
-M2 correction cycle addressed them. GitHub bot review is currently rate-limited. Refresh reloads recorded status; it performs no new capture
+M2 correction cycle addressed them. CodeRabbit GitHub review was rate-limited.
+Pullfrog then reviewed all eight changed files at `b862068`, reported **no new
+issues**, and completed its GitHub check successfully. Its review was a comment,
+not a formal approval. The owner approved [PR #7](https://github.com/rtariq2015/cloudstick-lite/pull/7),
+which merged as `5916150`; the reviewed code/docs/image were verified on main.
+Refresh reloads recorded status; it performs no new capture
 or cloud verification. No new data collector, daemon or completion signal exists.
 
 All **21** focused controls tests passed: 13 existing control tests and eight new
@@ -25,13 +30,31 @@ unchanged. The prior 84 capture/export tests were not rerun for this status-only
 change. [Validation](VALIDATION.md#status-m2--local-status-evidence-checks) records
 coverage and limits.
 
-The candidate is **not installed or physically qualified**. Source publication
-and review do not authorize merge or deployment. M1 corrections remain five;
+The merged source is **not installed or physically qualified**. Its merge grants
+no device-operation or deployment authorization. M1 corrections remain five;
 normal-folder corrections two; qualification windows four with one synthetic
 host write. STATUS-M2 has its own approved local feature cycle and does not reset
 or reopen those budgets. The failed first-version test and later matching version
 remain distinct evidence. The next capture checkpoint predates this local status
 implementation and retains its original physical limits.
+
+## Next checkpoint — capture handoff proposal only
+
+The [roadmap proposal](../roadmap.md#proposed-capture-handoff-checkpoint) defines
+the next decision and acceptance conditions using existing evidence. No new
+capture code, quiet-window adjustment, test window or Pi action was performed.
+
+A controlled synthetic save plus Safe Eject is the proposed baseline for a
+future qualification package. Host completion and exclusive device-side reader
+visibility must be established separately; Safe Eject alone is not byte proof.
+The exact existing acquisition route, commands, resources, recovery and attempt
+limits must be reviewed and explicitly approved before any live execution.
+
+Automatic capture while the host remains attached still retains observed
+versions, including empty/intermediate states. Its arbitrary application save
+completion remains unknown. A successful future handoff test would qualify only
+that workflow; it would neither pass historical Q4 nor prove no-eject/scanner
+behavior or complete N2 recovery. Normal-folder mode remains uninstalled and Off.
 
 ## Current capture checkpoint — November 30, 2026
 

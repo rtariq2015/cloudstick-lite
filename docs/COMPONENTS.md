@@ -21,8 +21,9 @@ and frozen import manifest intact.
 The capture routine still coordinates several of these responsibilities. This
 map does not claim a new engine refactor, supervisor, unified status API or health
 service has been built. Capture-only policy leaves the older network workers
-disabled; native Rclone remains the separate transfer engine. Consistent snapshot,
-cloud-copy and save-completion reporting is a scoped next task.
+disabled; native Rclone remains the separate transfer engine. Merged STATUS-M2
+separates local snapshot integrity, cloud results and unknown save completion in
+the desktop status. It adds no observation loop and remains uninstalled.
 
 The [current status](PROJECT-STATUS.md) distinguishes the installed original
 software from the merged, uninstalled capture fixes. The quiet-window rule does

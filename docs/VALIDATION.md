@@ -434,3 +434,24 @@ review and any owner-approved merge are tracked by the
 Q4 remains failed on the first-version requirement; later version-2 byte evidence
 is unchanged. All previous correction/qualification counts and N2 recovery limits
 remain preserved. This feature grants no additional physical or cloud test budget.
+
+## STATUS-M2 merge and handoff-plan checkpoint
+
+The owner approved PR #7 head `b862068`; it merged as `5916150`. Pullfrog with
+`deepseek-v4-pro` reviewed all eight changed files and both commits, reported
+[no new issues](https://github.com/rtariq2015/cloudstick-lite/pull/7#pullrequestreview-6122315456),
+and completed the exact-head GitHub check successfully. That was a `COMMENTED`
+review, not a formal approval. The reviewer did not run project tests. The 21-test
+local result above remains the test evidence. CodeRabbit GitHub review did not
+complete; its earlier Agent consultation is distinct.
+
+The reviewed code, README/status/validation and progress image were verified on
+GitHub main after merge. This records source delivery only; no Pi installation,
+new device observation or physical acceptance resulted from the merge.
+
+The [handoff proposal](../roadmap.md#proposed-capture-handoff-checkpoint) is a
+planning checkpoint based on those existing facts. It defines separate host
+completion, exclusive reader visibility and retained-byte checks. No live command
+sheet, new fixture, test run or device window is approved or claimed. Document
+link/diff/privacy checks are documentation checks only. Q4, N2 and every spent
+correction/qualification budget remain unchanged.
