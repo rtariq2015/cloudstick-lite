@@ -1,1 +1,0 @@
-pi ALL=(root) NOPASSWD: /usr/local/libexec/cloudstick-desktop/backup-status ""
