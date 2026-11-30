@@ -10,12 +10,14 @@ all prior capture corrections and physical tests.
 The existing desktop controls now distinguish local snapshot integrity (**not
 checked by this view**), the **last recorded cloud result**, and host save
 completion (**unknown**). The helper preserves its existing status fields and
-adds a conservative evidence object after the existing selected-account filter.
-Unknown/malformed results and stale prior-account success cannot become a current
-verification claim. Refresh reloads recorded status; it performs no new capture
+adds a conservative evidence object after status filtering. The current producer
+has no qualified account binding, so recorded success remains **unconfirmed for
+the selected account**, even with a newer timestamp. Malformed timestamps fall
+back safely. CodeRabbit Agent review identified both cases; the one permitted
+M2 correction cycle addressed them. GitHub bot review is currently rate-limited. Refresh reloads recorded status; it performs no new capture
 or cloud verification. No new data collector, daemon or completion signal exists.
 
-All **19** focused controls tests passed: 13 existing control tests and six new
+All **21** focused controls tests passed: 13 existing control tests and eight new
 semantic cases. Tests use mocks and synthetic inputs only; no actual privileged
 helper, GUI, native Rclone, Pi or cloud action was run. Capture, publication,
 transfer/controller actions, authentication, configuration and source paths are

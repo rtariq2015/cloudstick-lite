@@ -42,8 +42,8 @@ def control(action, value=None):
 
 def summary(value):
     enabled = 'On' if value['enabled'] else 'Off'
-    descriptions = {'up_to_date': 'The last check reported no pending published backup files.',
-                    'verified': 'Last recorded cloud batch passed verification.',
+    descriptions = {'up_to_date': 'Recorded no-pending result is unconfirmed for this account.',
+                    'verified': 'Recorded verification is unconfirmed for this account.',
                     'running': 'The last recorded backup was in progress.',
                     'off': 'Automatic backup is paused.',
                     'blocked': 'The last recorded backup needs attention.',
@@ -52,6 +52,8 @@ def summary(value):
     outcome = value.get('outcome')
     state = (descriptions.get(outcome, 'No confirmed recorded cloud result.')
              if isinstance(outcome, str) else 'No confirmed recorded cloud result.')
+    if value.get('reason') == 'account_binding_unconfirmed':
+        state = 'Recorded cloud result is unconfirmed for this account.'
     if value.get('reason') == 'export_busy':
         state = 'The last cloud check found publication busy. Backup will retry at the next scheduled check.'
     if value['enabled'] and outcome == 'off':

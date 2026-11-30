@@ -27,7 +27,7 @@ Wi-Fi selection and local browser remain part of the design.
 | --- | --- | --- |
 | M1 — capture integrity fixes | Merged; not installed on the Pi | [PR #5](https://github.com/rtariq2015/cloudstick-lite/pull/5), 84 local tests |
 | Visual project guide | Merged | [PR #6](https://github.com/rtariq2015/cloudstick-lite/pull/6), workflow/progress images and file navigation |
-| STATUS-M2 — clear evidence in desktop status | Local checks passed; not installed | [GitHub milestone](https://github.com/rtariq2015/cloudstick-lite/milestone/1), 19 controls tests; source review and merge tracked on GitHub |
+| STATUS-M2 — clear evidence in desktop status | Local checks passed; not installed | [GitHub milestone](https://github.com/rtariq2015/cloudstick-lite/milestone/1), 21 controls tests; source review and merge tracked on GitHub |
 
 A merged source change is not an installation or physical qualification. The
 milestone links track source delivery; the current device evidence is below.

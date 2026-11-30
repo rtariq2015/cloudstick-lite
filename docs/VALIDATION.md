@@ -393,17 +393,21 @@ Command from the isolated candidate root:
 python3 -B -m unittest discover -s tools/rclone-lite/desktop-transfer -p test_backup_controls.py -v
 ```
 
-Result: **19 tests passed** — 13 existing controls tests and six new semantic tests:
+Result: **21 tests passed** — 13 existing controls tests and eight new semantic tests:
 
 - A verified cloud batch cannot confirm local snapshot bytes or host save completion,
   including when unsupported extra status fields claim success.
-- `up_to_date` reports no pending published backup files, not a new verification.
+- Raw `verified` and `up_to_date` results remain unconfirmed for the selected
+  account because the producer supplies no qualified account binding.
 - The previous account's recorded success remains masked after selection changes.
 - Missing, unknown and malformed outcomes cannot produce verified status.
 - Evidence projection and rendering collect no additional data or processes and
   do not expose arbitrary private diagnostic fields in the new output.
-- The actual status-response path projects the selected-account-filtered result
-  and performs only its existing mocked last-status read.
+- The actual status-response path projects the filtered result and performs only
+  its existing mocked last-status read.
+- A late prior-account success cannot be attributed by timestamp or arbitrary
+  destination fields.
+- Null, numeric, list and object timestamps return a safe status through the helper.
 
 A targeted new test initially failed before the new pure projection function
 existed, then passed with the implementation. This is feature test evidence, not
@@ -417,6 +421,12 @@ completion signal, so its local-integrity and host-completion claims remain
 conservative. Refresh reads a recorded result with its original timestamp. No
 new logging service, status listener or observation loop was introduced. The
 helper's legacy response fields and On/Off/account/Browser behavior are retained.
+
+The initial 19-test candidate was published in PR #7. CodeRabbit Agent review
+found the missing account binding and malformed timestamp exception; two new
+regressions reproduced them before correction. The single permitted M2 correction
+cycle now passes all 21 tests. This supplied-diff Agent consultation is distinct
+from GitHub bot review, which was rate-limited and did not complete.
 
 The source candidate is not installed or physically qualified. Its publication,
 review and any owner-approved merge are tracked by the

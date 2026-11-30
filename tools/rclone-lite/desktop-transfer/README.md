@@ -13,7 +13,7 @@ The STATUS-M2 source candidate shows the selected Google account,
 | Status line | Meaning |
 | --- | --- |
 | Local snapshot integrity | **Not checked by this view.** The controls do not open retained files or collect new capture evidence. |
-| Cloud backup | The last recorded result for the selected account. A verified batch is historical cloud-copy evidence; `up_to_date` only reports no pending published backup files. |
+| Cloud backup | Recorded success is **unconfirmed for this account**. The current producer has no qualified account binding; a newer timestamp alone cannot establish one. |
 | Host save completion | **Unknown.** This view has no qualified application-completion signal. |
 
 **Refresh status** reloads the recorded result; it does not start a new capture
@@ -23,10 +23,11 @@ not disable USB capture. Status text does not establish that capture is currentl
 healthy or that an application finished its save.
 
 The status response keeps its existing fields and adds a conservative `evidence`
-object. It is derived only after the existing selected-account filter; arbitrary
-extra status fields cannot promote local integrity or host completion to success.
+object. It is derived after timestamp and account-evidence filtering; arbitrary
+extra status fields cannot establish account binding, local integrity or host
+completion. Malformed timestamps fall back to waiting safely.
 No new data collection, controller action or background service is added. The
-STATUS-M2 candidate passed 19 mocked/synthetic controls tests, including six new
+STATUS-M2 candidate passed 21 mocked/synthetic controls tests, including eight new
 semantic regressions. It is not installed or physically qualified on the Pi.
 
 **Google account settings** pauses backup, checks the desktop connection and
