@@ -10,6 +10,105 @@ The installed Pi still uses its original software. The normal-folder candidate
 was **never copied into the installed application** during the latest N1/N2
 windows. Moving repositories performs no Pi, USB, network, account or service work.
 
+## Source-review checkpoint — November 30, 2026
+
+The [source-review baseline](VALIDATION.md#source-review-baseline--november-30-2026)
+pins commit `15eee7bd530a344f02cc0d24a789d55691197b36`. CodeRabbit Agent reports full
+reads of 172 text files plus PNG inspection; the coordinator reconciled all 173
+paths and line counts. Its 14 findings are recorded as unvalidated source-review
+items, with applicability separated from installed-device evidence. Duplicate
+batch review PRs #3/#4 are closed and their follow-ups removed. No application
+fixes, tests or live operations followed from this review. This source baseline
+does not resolve the N2 physical recovery evidence gap below.
+
+## M1-R5 snapshot size guard — local checks passed, review required
+
+The owner approved a fifth capture-correction cycle limited to the reproduced
+catalog-size mismatch. The verified anonymous payload must now match the initial
+source size as well as its digest and the final source metadata before publication.
+A mismatch uses the existing rejection/incomplete/retry path; no new lifecycle or
+recovery mechanism was added.
+
+The new synthetic grow/copy/restore-metadata regression failed on M1-R4 and passes
+with the guard. All **84** local tests passed: 68 service/helper/catalog and 16
+exporter tests. The test also proves later-file progress, no rejected named copy,
+and correct size/checksum when the source becomes genuinely stable. The PR records
+actual-head review separately. Smaller diagnostic/test-review items and conditional
+in-process recovery/concurrent-helper concerns remain explicitly deferred. No
+sixth cycle, merge or Pi installation is authorized. Normal-folder mode stays Off.
+
+## M1-R4 transaction cleanup — target fixed, further size-check gap found
+
+The owner explicitly approved one fourth capture-correction cycle for the sole
+remaining M1-R3 browser-review blocker. The persistent hold prevented repeated
+copies, but an unclosed capture transaction could retain the SQLite writer lock.
+A file-backed two-connection regression reproduced the lock on M1-R3 without a
+fixture rollback. The previous 79 passing tests did not cover that guarantee.
+
+Failed catalog publication now rolls back only the capture thread's transaction.
+If rollback refuses or leaves a transaction active, cleanup closes that thread's
+connection. It preserves the hold, uncertain payload and any already committed
+row. Other catalog writers can proceed after successful cleanup. If both cleanup
+operations refuse, the error reports uncertainty; it does not claim recovery.
+
+All **83** agreed laptop tests passed: 67 service/helper/catalog tests and 16
+exporter tests. Four new two-connection regressions cover commit failure before
+and after commit, uncertain INSERT and rollback refusal with connection closing.
+The existing commit-failure test now relies on service cleanup rather than a
+fixture rollback. The associated PR records current-head independent review;
+local passes alone do not establish review acceptance. No automatic fifth cycle,
+merge or installation follows. Normal-folder mode remains Off.
+
+## M1-R3 capture hold — local checks passed, review blocked
+
+The owner explicitly approved one third capture-correction cycle after the two
+previous cycles stopped. M1-R2's actual-head CodeRabbit review completed with two
+confirmed findings: repeated catalog failures could publish additional unreferenced
+copies, and the reclamation description needed the alias exception below.
+
+The new regression reproduced three unreferenced copies after three failed
+inserts on M1-R2. M1-R3 uses one persistent capture hold beside the existing
+catalog. It records the hold before publication and clears it only after a
+confirmed catalog commit. Uncertain publication or commit keeps capture held
+across later polls and process recreation, before remounting or copying again.
+The control inode is retained; clearing writes its pinned descriptor rather than
+unlinking a pathname. A held or invalid state needs explicit recovery review.
+There is no automatic payload deletion, orphan reconciliation or retry reset.
+
+All **79** agreed laptop tests passed: 63 capture/helper/catalog tests and 16
+exporter tests. These are synthetic source checks, including new failure and
+restart-context regressions. The associated PR records its actual-head CodeRabbit
+review; local tests alone do not establish review acceptance. No fourth cycle,
+merge, installation or physical acceptance is implied. Normal-folder mode is Off.
+
+## M1-R2 capture correction — local checks passed, review blocked
+
+The separately approved second capture-repair cycle addresses the three M1
+review findings in the same four source/test files. Rejected copies remain
+unnamed until verification; closing the descriptor reclaims them without
+unlinking a pathname only when no unexpected alias exists. Unexpected aliases
+are preserved for review. Capture permissions are set before callbacks, and only
+identified source read failures may continue. Destination failures stop.
+
+All **65** agreed laptop tests passed, including regressions that first reproduced
+the cleanup race, hardlink mode change and destination-error continuation in M1.
+The scoped topic PR carries the source, tests and this status; its current-head
+CodeRabbit review is the review record and is not inferred from local tests.
+The correction requires Linux anonymous temporary-file publication support,
+which was exercised on the laptop only. It has not been installed on the Pi.
+Both capture-repair cycles are used; no automatic third cycle or merge follows.
+
+## M1 capture repair — first cycle blocked by safety review
+
+The owner-approved single laptop-only M1 cycle reproduced the long-name and
+uncommitted-copy issues, prepared a scoped local repair, and passed all 60 agreed
+tests. Its one CodeRabbit diff review returned **NEEDS_CHANGES** for cleanup
+replacement races, hardlink mode-change ordering, and destination-error
+classification. [M1 validation](VALIDATION.md#m1-capture-repair-cycle--local-checks-pass-review-not-accepted)
+records the limits. The patch is retained only in its isolated worktree and is
+not accepted for publication or installation. The cycle is used; no further
+correction, Pi action or normal-folder activation follows automatically.
+
 ## Last observed physical outcome
 
 - Existing writable USB/capture and scheduled Rclone backup have earlier synthetic
