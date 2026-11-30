@@ -62,7 +62,7 @@ class ServiceTests(unittest.TestCase):
         self.ns = {'db': self.db, 'time': time, 'os': os, 'json': json, 'usb_inventory': None, 'online': lambda: True, 'MAX_ATTEMPTS': 8, 'BASE': 30, 'REMOTE': 'test:QA', 'activity': None, 'telemetry': {}, 'last_report': 0, 'observed': self.observed, 'uuid': uuid,
                    'policy': UploadPolicy(Path(self.directory.name)/'policy.json'),
                    'qualification': UploadQualification(Path(self.directory.name)), 'qualification_error': None,
-                   'QualificationRefused': QualificationRefused,
+                   'QualificationRefused': QualificationRefused, 'DB': str(Path(self.directory.name)/'state.db'),
                    'paused': lambda: False, 'UploadsDisabled': UploadsDisabled, 'receive_policy': lambda: None}
         functions = [n for n in SOURCE.body if isinstance(n, ast.FunctionDef) and n.name in ('pulse', 'maybe_report', 'event', 'upload', 'upload_heartbeat', 'qualification_call', 'upload_command')]
         exec(compile(ast.Module(body=functions, type_ignores=[]), 'cloudstick_service.py', 'exec'), self.ns)
@@ -198,7 +198,8 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.db.execute('select status from versions').fetchone()['status'], 'failed')
 
     def test_clock_step_does_not_shorten_or_extend_quiet_window(self):
-        functions = [n for n in SOURCE.body if isinstance(n, ast.FunctionDef) and n.name == 'scan']
+        functions = [n for n in SOURCE.body if (isinstance(n, ast.FunctionDef) and n.name == 'scan')
+                     or (isinstance(n, ast.ClassDef) and n.name == 'CaptureHold')]
         exec(compile(ast.Module(body=functions, type_ignores=[]), 'service', 'exec'), self.ns)
         clock = types.SimpleNamespace(time=Mock(return_value=1000), monotonic=Mock(return_value=50),
                                       strftime=lambda _: 'test', time_ns=lambda: 123)
@@ -226,7 +227,8 @@ class ServiceTests(unittest.TestCase):
             self.assertEqual(Path(row['local']).stat().st_mode & 0o777,0o444)
 
     def test_usb_inventory_tracks_uncaptured_files_and_removal_preserves_history(self):
-        functions = [n for n in SOURCE.body if isinstance(n, ast.FunctionDef) and n.name == 'scan']
+        functions = [n for n in SOURCE.body if (isinstance(n, ast.FunctionDef) and n.name == 'scan')
+                     or (isinstance(n, ast.ClassDef) and n.name == 'CaptureHold')]
         exec(compile(ast.Module(body=functions, type_ignores=[]), 'service', 'exec'), self.ns)
         clock = types.SimpleNamespace(time=lambda: 1000, monotonic=Mock(return_value=50),
                                       strftime=lambda _: 'test', time_ns=lambda: 123)
@@ -257,7 +259,8 @@ class ServiceTests(unittest.TestCase):
             self.assertEqual(self.db.execute("select count(*) from versions where path='synthetic.txt'").fetchone()[0], 1)
 
     def test_inventory_exclusions_and_budget_do_not_exclude_backup_captures(self):
-        functions = [n for n in SOURCE.body if isinstance(n, ast.FunctionDef) and n.name == 'scan']
+        functions = [n for n in SOURCE.body if (isinstance(n, ast.FunctionDef) and n.name == 'scan')
+                     or (isinstance(n, ast.ClassDef) and n.name == 'CaptureHold')]
         exec(compile(ast.Module(body=functions, type_ignores=[]), 'service', 'exec'), self.ns)
         def hashes(path, progress):
             return hashes_measured(path, progress)
@@ -287,7 +290,8 @@ class ServiceTests(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(Path(row['local']).read_bytes()).hexdigest(), row['sha256'])
 
     def test_slow_scan_keeps_conservative_time_and_publishes_completed_inventory(self):
-        functions = [n for n in SOURCE.body if isinstance(n, ast.FunctionDef) and n.name == 'scan']
+        functions = [n for n in SOURCE.body if (isinstance(n, ast.FunctionDef) and n.name == 'scan')
+                     or (isinstance(n, ast.ClassDef) and n.name == 'CaptureHold')]
         exec(compile(ast.Module(body=functions, type_ignores=[]), 'service', 'exec'), self.ns)
         clock = types.SimpleNamespace(time=Mock(return_value=1000), monotonic=Mock(return_value=50),
                                       strftime=lambda _: 'test', time_ns=lambda: 123)
@@ -327,12 +331,14 @@ class CaptureReliabilityTests(unittest.TestCase):
                                       strftime=lambda _: 'test', time_ns=lambda: 123)
         self.ns = dict(db=self.db, observed=self.inventory, time=clock, os=os,
                        json=json, uuid=uuid, MNT=str(self.usb), VERS=str(self.store),
+                       DB=str(self.root/'state.db'),
                        QUIET=0, seen=SeenDict(), usb_inventory=None, last_report=0,
                        remount=lambda: True, copy_measured=copy_measured,
                        hashes_measured=hashes_measured, pulse=lambda *a, **kw: None,
                        maybe_report=lambda **kw: None, event=lambda *a: None)
         scan = next(n for n in SOURCE.body if isinstance(n, ast.FunctionDef) and n.name == 'scan')
-        exec(compile(ast.Module(body=[scan], type_ignores=[]), 'capture', 'exec'), self.ns)
+        hold = next(n for n in SOURCE.body if isinstance(n, ast.ClassDef) and n.name == 'CaptureHold')
+        exec(compile(ast.Module(body=[hold, scan], type_ignores=[]), 'capture', 'exec'), self.ns)
         real_walk = os.walk
         def ordered_walk(*a, **kw):
             for root, dirs, files in real_walk(*a, **kw):
@@ -530,6 +536,193 @@ class CaptureReliabilityTests(unittest.TestCase):
                 self.assertEqual(len(self.rows()), int(committed))
                 # Fixture reset only; production never removes an uncertain file.
                 copy.unlink()
+                (self.root/'state.db.capture-hold').write_bytes(b'C')  # Synthetic fixture reset.
+
+    def test_repeated_insert_failure_does_not_publish_another_copy(self):
+        self.prepare()
+        actual = self.db
+        class RejectInserts:
+            def execute(self, sql, *args):
+                if sql.startswith('insert into versions'):
+                    raise sqlite3.OperationalError('synthetic insert failure')
+                return actual.execute(sql, *args)
+        self.ns['db'] = RejectInserts()
+        for stamp in (123, 124, 125):
+            self.ns['time'].time_ns = lambda stamp=stamp: stamp
+            with self.assertRaises(Exception): self.ns['scan']()
+        self.assertEqual(len(list(self.store.iterdir())), 1)
+        self.assertEqual(self.rows(), [])
+        self.assert_held_across_restart()
+
+    def assert_held_across_restart(self):
+        self.assertEqual((self.root/'state.db.capture-hold').read_bytes(), b'H')
+        before = {p.name: p.read_bytes() for p in self.store.iterdir()}
+        # New globals/classes: no in-memory latch or original guard survives.
+        fresh = dict(self.ns)
+        nodes = [n for n in SOURCE.body if isinstance(n, (ast.ClassDef, ast.FunctionDef))
+                 and n.name in ('CaptureHold', 'scan')]
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), 'restart', 'exec'), fresh)
+        fresh['remount'] = Mock(); fresh['copy_measured'] = Mock()
+        for _ in range(3):
+            with self.assertRaisesRegex(RuntimeError, 'capture held'): fresh['scan']()
+        fresh['remount'].assert_not_called(); fresh['copy_measured'].assert_not_called()
+        self.assertEqual({p.name: p.read_bytes() for p in self.store.iterdir()}, before)
+        self.assert_incomplete()
+        if fresh['usb_inventory']:
+            self.assertFalse(fresh['usb_inventory']['complete'])
+
+    def commit_failure(self, after_commit):
+        self.prepare()
+        actual = self.db
+        class UncertainCommit:
+            def execute(self, *args): return actual.execute(*args)
+            def commit(self):
+                if after_commit: actual.commit()
+                raise sqlite3.OperationalError('synthetic commit failure')
+        self.ns['db'] = UncertainCommit()
+        with self.assertRaises(sqlite3.OperationalError): self.ns['scan']()
+        if not after_commit: actual.rollback()
+        self.assertEqual(len(self.rows()), int(after_commit))
+        self.assertEqual(len(list(self.store.iterdir())), 1)
+        self.assert_held_across_restart()
+
+    def test_commit_failure_before_commit_holds_capture(self):
+        self.commit_failure(False)
+
+    def test_commit_failure_after_commit_holds_capture(self):
+        self.commit_failure(True)
+
+    def test_uncertain_publication_holds_capture(self):
+        from progress import _CreatedCopy
+        self.prepare()
+        publish = _CreatedCopy.publish
+        def uncertain(copy):
+            publish(copy)
+            raise OSError('synthetic failure after publication')
+        with patch.object(_CreatedCopy, 'publish', uncertain):
+            with self.assertRaises(Exception): self.ns['scan']()
+        self.assertEqual(len(list(self.store.iterdir())), 1)
+        self.assertEqual(self.rows(), [])
+        self.assert_held_across_restart()
+
+    def test_hold_creation_failure_prevents_remount_or_copy(self):
+        path = self.root/'state.db.capture-hold'
+        path.mkdir()  # Unexpected preexisting object: must not replace or remove it.
+        self.ns['remount'] = Mock(); self.ns['copy_measured'] = Mock()
+        with self.assertRaises(OSError): self.ns['scan']()
+        self.ns['remount'].assert_not_called(); self.ns['copy_measured'].assert_not_called()
+        self.assertTrue(path.is_dir())
+        self.assert_incomplete()
+
+    def test_hold_write_failure_prevents_publication(self):
+        self.prepare()
+        real_write = os.pwrite
+        def failed(fd, value, offset):
+            if value == b'H': raise OSError('synthetic hold write failure')
+            return real_write(fd, value, offset)
+        with patch('os.pwrite', side_effect=failed):
+            with self.assertRaises(OSError): self.ns['scan']()
+        self.assertEqual(list(self.store.iterdir()), [])
+        self.assertEqual(self.rows(), [])
+        self.assert_incomplete()
+
+    def test_hold_sync_failure_prevents_publication(self):
+        self.prepare()
+        real_sync = os.fsync
+        def failed(fd):
+            if os.path.isfile('/proc/self/fd/'+str(fd)) and os.pread(fd, 2, 0) == b'H':
+                raise OSError('synthetic hold sync failure')
+            return real_sync(fd)
+        with patch('os.fsync', side_effect=failed):
+            with self.assertRaises(OSError): self.ns['scan']()
+        self.assertEqual(list(self.store.iterdir()), [])
+        self.assert_held_across_restart()
+
+    def test_hold_directory_sync_failure_prevents_publication(self):
+        self.prepare()
+        real_sync = os.fsync
+        def failed(fd):
+            if os.fstat(fd).st_ino == self.root.stat().st_ino:
+                raise OSError('synthetic directory sync failure')
+            return real_sync(fd)
+        with patch('os.fsync', side_effect=failed):
+            with self.assertRaises(OSError): self.ns['scan']()
+        self.assertEqual(list(self.store.iterdir()), [])
+        self.assert_held_across_restart()
+
+    def test_failed_clear_preserves_committed_payload_and_hold(self):
+        self.prepare()
+        real_write = os.pwrite
+        def failed(fd, value, offset):
+            if value == b'C': raise OSError('synthetic hold clear failure')
+            return real_write(fd, value, offset)
+        with patch('os.pwrite', side_effect=failed):
+            with self.assertRaises(OSError): self.ns['scan']()
+        self.assertEqual(len(self.rows()), 1)
+        self.assertEqual(len(list(self.store.iterdir())), 1)
+        self.assert_held_across_restart()
+
+    def test_replaced_hold_is_preserved_and_never_cleared(self):
+        self.prepare()
+        path = self.root/'state.db.capture-hold'
+        moved = self.root/'owned-hold'
+        actual = self.db
+        class ReplaceAtCommit:
+            def execute(self, *args): return actual.execute(*args)
+            def commit(self):
+                actual.commit()
+                path.rename(moved)
+                path.write_bytes(b'foreign hold')
+        self.ns['db'] = ReplaceAtCommit()
+        with self.assertRaisesRegex(RuntimeError, 'identity uncertain'): self.ns['scan']()
+        self.assertEqual(path.read_bytes(), b'foreign hold')
+        self.assertEqual((self.root/'owned-hold').read_bytes(), b'H')
+        self.assertEqual(len(self.rows()), 1)
+        self.ns['copy_measured'] = Mock()
+        with self.assertRaisesRegex(RuntimeError, 'capture held'): self.ns['scan']()
+        self.ns['copy_measured'].assert_not_called()
+
+    def test_hold_alias_and_symlink_are_preserved(self):
+        self.prepare()
+        path = self.root/'state.db.capture-hold'
+        alias = self.root/'alias'
+        os.link(path, alias)
+        with self.assertRaisesRegex(RuntimeError, 'identity uncertain'): self.ns['scan']()
+        self.assertEqual(alias.read_bytes(), b'C')
+        path.unlink()  # Fixture only: replace with a synthetic symlink.
+        path.symlink_to(alias)
+        with self.assertRaises(OSError): self.ns['scan']()
+        self.assertTrue(path.is_symlink())
+        self.assertEqual(alias.read_bytes(), b'C')
+
+    def test_hold_lock_excludes_another_capture(self):
+        self.prepare()
+        hold = self.ns['CaptureHold']
+        with hold(str(self.root/'state.db.capture-hold')):
+            self.ns['remount'] = Mock()
+            with self.assertRaises(BlockingIOError): self.ns['scan']()
+            self.ns['remount'].assert_not_called()
+
+    def test_success_clears_hold_without_unlinking_control_inode(self):
+        self.prepare()
+        path = self.root/'state.db.capture-hold'
+        identity = path.stat().st_ino
+        self.ns['scan']()
+        self.assertEqual(path.read_bytes(), b'C')
+        self.assertEqual(path.stat().st_ino, identity)
+        self.assertEqual(len(self.rows()), 2)
+
+    def test_initial_hold_sync_failure_retains_blocking_state(self):
+        real_sync = os.fsync
+        def failed(fd):
+            if os.fstat(fd).st_ino == self.root.stat().st_ino:
+                raise OSError('synthetic initial directory sync failure')
+            return real_sync(fd)
+        self.ns['remount'] = Mock()
+        with patch('os.fsync', side_effect=failed):
+            with self.assertRaises(OSError): self.ns['scan']()
+        self.ns['remount'].assert_not_called()
+        self.assert_held_across_restart()
 
     def test_later_scan_preserves_old_version_identity(self):
         self.prepare()

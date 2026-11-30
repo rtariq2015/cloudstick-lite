@@ -21,12 +21,35 @@ batch review PRs #3/#4 are closed and their follow-ups removed. No application
 fixes, tests or live operations followed from this review. This source baseline
 does not resolve the N2 physical recovery evidence gap below.
 
-## M1-R2 capture correction — local checks passed, proposed for review
+## M1-R3 capture hold — local checks passed, current-head review required
+
+The owner explicitly approved one third capture-correction cycle after the two
+previous cycles stopped. M1-R2's actual-head CodeRabbit review completed with two
+confirmed findings: repeated catalog failures could publish additional unreferenced
+copies, and the reclamation description needed the alias exception below.
+
+The new regression reproduced three unreferenced copies after three failed
+inserts on M1-R2. M1-R3 uses one persistent capture hold beside the existing
+catalog. It records the hold before publication and clears it only after a
+confirmed catalog commit. Uncertain publication or commit keeps capture held
+across later polls and process recreation, before remounting or copying again.
+The control inode is retained; clearing writes its pinned descriptor rather than
+unlinking a pathname. A held or invalid state needs explicit recovery review.
+There is no automatic payload deletion, orphan reconciliation or retry reset.
+
+All **79** agreed laptop tests passed: 63 capture/helper/catalog tests and 16
+exporter tests. These are synthetic source checks, including new failure and
+restart-context regressions. The associated PR records its actual-head CodeRabbit
+review; local tests alone do not establish review acceptance. No fourth cycle,
+merge, installation or physical acceptance is implied. Normal-folder mode is Off.
+
+## M1-R2 capture correction — local checks passed, review blocked
 
 The separately approved second capture-repair cycle addresses the three M1
 review findings in the same four source/test files. Rejected copies remain
 unnamed until verification; closing the descriptor reclaims them without
-unlinking a pathname. Capture permissions are set before callbacks, and only
+unlinking a pathname only when no unexpected alias exists. Unexpected aliases
+are preserved for review. Capture permissions are set before callbacks, and only
 identified source read failures may continue. Destination failures stop.
 
 All **65** agreed laptop tests passed, including regressions that first reproduced

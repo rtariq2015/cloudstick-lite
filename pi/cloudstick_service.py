@@ -79,6 +79,94 @@ def remount():
     sh("umount", MNT); open("/proc/sys/vm/drop_caches", "w").write("3")
     return sh("mount", "-o", "ro,loop,noatime", IMG, MNT).returncode == 0  # read-only: host's data is never touched
 
+class CaptureHold:
+    """Durable capture hold. H requires recovery; C has no pending publication.
+
+    The control inode stays in place: clearing writes only its pinned descriptor.
+    No pathname is unlinked, and no uncertain payload is automatically reconciled.
+    """
+    def __init__(self, path):
+        self.parent, self.name = os.path.split(os.path.abspath(path))
+        self.directory = self.fd = None
+
+    def __enter__(self):
+        import fcntl
+        created = False
+        try:
+            self.directory = os.open(self.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            flags = os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK
+            try:
+                self.fd = os.open(self.name, flags | os.O_CREAT | os.O_EXCL, 0o600,
+                                  dir_fd=self.directory)
+                created = True
+            except FileExistsError:
+                self.fd = os.open(self.name, flags, dir_fd=self.directory)
+                created = False
+            fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.verify()
+            if created:
+                self.write(b'C')
+                os.fsync(self.directory)
+            if os.pread(self.fd, 2, 0) != b'C':
+                raise RuntimeError('capture held; publication needs recovery review')
+            return self
+        except BaseException:
+            if created and self.fd is not None:
+                try:
+                    self.write(b'H')
+                except BaseException:
+                    pass
+            self.__exit__(None, None, None)
+            raise
+
+    def verify(self):
+        import stat
+        parent, pinned = os.stat(self.parent, follow_symlinks=False), os.fstat(self.directory)
+        opened = os.fstat(self.fd)
+        entry = os.stat(self.name, dir_fd=self.directory, follow_symlinks=False)
+        if (not stat.S_ISDIR(parent.st_mode)
+                or (parent.st_dev, parent.st_ino) != (pinned.st_dev, pinned.st_ino)
+                or not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1
+                or (opened.st_dev, opened.st_ino) != (entry.st_dev, entry.st_ino)):
+            raise RuntimeError('capture hold identity uncertain; recovery review required')
+
+    def write(self, state):
+        self.verify()
+        if os.pwrite(self.fd, state, 0) != 1:
+            raise OSError('capture hold short write')
+        os.fsync(self.fd)
+        self.verify()
+
+    def begin(self):
+        if os.pread(self.fd, 2, 0) != b'C':
+            raise RuntimeError('capture held; publication needs recovery review')
+        self.write(b'H')
+        os.fsync(self.directory)  # Durable entry before payload publication.
+
+    def clear(self):
+        if os.pread(self.fd, 2, 0) != b'H':
+            raise RuntimeError('capture hold state uncertain; recovery review required')
+        try:
+            self.write(b'C')  # Only after a confirmed catalog commit.
+        except BaseException:
+            # Best effort reassertion; the payload and catalog are already committed.
+            try:
+                self.write(b'H')
+            except BaseException:
+                pass
+            raise
+
+    def __exit__(self, *unused):
+        fd, self.fd = self.fd, None
+        directory, self.directory = self.directory, None
+        try:
+            if fd is not None:
+                os.close(fd)
+        finally:
+            if directory is not None:
+                os.close(directory)
+
+
 seen = SeenCatalog(ThreadDatabase('/var/cloudstick/observations.db'))  # disk-backed size/mtime and monotonic quiet-window observations
 def scan():
     import hashlib
@@ -86,136 +174,144 @@ def scan():
     global activity, usb_inventory
     if usb_inventory:
         usb_inventory = dict(usb_inventory, complete=False)
-    if not remount(): return
     observed.begin()
-    seen.begin_scan()
-    inventory_complete = True
-    traversal_complete = True
-    now = time.time()
-    report_before_scan = last_report
-    stable_now = time.monotonic()
-    entries, complete, metadata_bytes = [], True, 0
-    def incomplete(_):
-        nonlocal complete, inventory_complete, traversal_complete
-        complete = inventory_complete = traversal_complete = False
-    for root, directories, names in os.walk(MNT, onerror=incomplete):
-        for directory in directories:
-            full_dir = os.path.join(root, directory)
-            if os.path.islink(full_dir):
-                inventory_complete = False
-                continue
-            try:
-                observed.add(os.path.relpath(full_dir, MNT), kind='directory', settled=True)
-            except ValueError:
-                inventory_complete = False
-        for nm in names:
-            full = os.path.join(root, nm); rel = os.path.relpath(full, MNT)
-            if os.path.islink(full):
-                complete = inventory_complete = False
-                continue
-            metadata_safe = not (len(rel) > 1024 or '\\' in rel
-                                 or any(ord(c) < 32 or ord(c) == 127 for c in rel))
-            try:
-                st = os.stat(full)
-            except OSError:
-                complete = inventory_complete = False
-                continue
-            key = (st.st_size, st.st_mtime)
-            prev = seen.get(rel)
-            entry = {'path': rel, 'size': st.st_size, 'modifiedAt': int(st.st_mtime * 1000),
-                     'settled': bool(prev and prev[:2] == key and stable_now - prev[3] >= QUIET)}
-            try:
-                observed.add(rel, size=entry['size'], modified_at=entry['modifiedAt'], settled=entry['settled'])
-            except ValueError:
-                inventory_complete = False
-            if nm.startswith(".") or rel.startswith("System Volume"):
-                if not prev or prev[:2] != key:
-                    seen[rel] = (*key, now, stable_now)
-                continue  # Metadata observed; existing capture exclusions remain unchanged.
-            cost = len(json.dumps(entry).encode()) + 2
-            if metadata_safe and len(entries) < 1000 and metadata_bytes + cost <= 64000:
-                entries.append(entry)
-                metadata_bytes += cost
-            else:
-                complete = False
-            if not prev or prev[:2] != key: seen[rel] = (*key, now, stable_now); continue
-            if stable_now - prev[3] < QUIET: continue
-            copies, copied, commit_started = [], False, False
-            try:
-                sha, md5 = hashes_measured(full, lambda done, total: pulse("reading", done, total, path=rel))
-                last = db.execute("select sha256, n from versions where path=? order by n desc limit 1", (rel,)).fetchone()
-                if last and last["sha256"] == sha:
+    try:
+        with CaptureHold(DB + '.capture-hold') as hold:
+            if not remount(): return
+            seen.begin_scan()
+            inventory_complete = True
+            traversal_complete = True
+            now = time.time()
+            report_before_scan = last_report
+            stable_now = time.monotonic()
+            entries, complete, metadata_bytes = [], True, 0
+            def incomplete(_):
+                nonlocal complete, inventory_complete, traversal_complete
+                complete = inventory_complete = traversal_complete = False
+            for root, directories, names in os.walk(MNT, onerror=incomplete):
+                for directory in directories:
+                    full_dir = os.path.join(root, directory)
+                    if os.path.islink(full_dir):
+                        inventory_complete = False
+                        continue
                     try:
-                        observed.add(rel, size=st.st_size, modified_at=entry['modifiedAt'], settled=True, captured_n=last['n'])
+                        observed.add(os.path.relpath(full_dir, MNT), kind='directory', settled=True)
                     except ValueError:
                         inventory_complete = False
-                    activity = None; continue
-                n = (last["n"] + 1) if last else 1
-                parent = os.path.join(VERS, os.path.dirname(rel))
-                os.makedirs(parent, exist_ok=True)
-                prefix = f"v{n}_{time.strftime('%Y%m%d-%H%M%S')}_{time.time_ns()}_"
-                name = prefix + nm
-                limit = os.pathconf(parent, 'PC_NAME_MAX')
-                if len(os.fsencode(name)) > limit:
-                    name = prefix + 'path_' + hashlib.sha256(os.fsencode(rel)).hexdigest()
-                    if len(os.fsencode(name)) > limit:
-                        raise ValueError('retained filename limit cannot hold capture identity')
-                dst = os.path.join(parent, name)
-                copy_measured(full, dst, lambda done, total: pulse("capturing", done, total, path=rel),
-                              on_created=copies.append)
-                copied = True
-                copies[0].verify()
-                # Verify the actual local snapshot, not just the earlier USB read.
-                local_sha, local_md5 = hashes_measured(copies[0].fd, lambda done, total: pulse("reading", done, total, path=rel))
-                after = source_stat(full)
-                if local_sha != sha or (after.st_size, after.st_mtime) != key:
-                    copies[0].discard()
-                    complete = inventory_complete = False
-                    entry.update(size=after.st_size, modifiedAt=int(after.st_mtime * 1000), settled=False)
-                    seen[rel] = (after.st_size, after.st_mtime, time.time(), time.monotonic())
+                for nm in names:
+                    full = os.path.join(root, nm); rel = os.path.relpath(full, MNT)
+                    if os.path.islink(full):
+                        complete = inventory_complete = False
+                        continue
+                    metadata_safe = not (len(rel) > 1024 or '\\' in rel
+                                         or any(ord(c) < 32 or ord(c) == 127 for c in rel))
                     try:
-                        observed.add(rel, size=after.st_size, modified_at=int(after.st_mtime * 1000), settled=False)
+                        st = os.stat(full)
+                    except OSError:
+                        complete = inventory_complete = False
+                        continue
+                    key = (st.st_size, st.st_mtime)
+                    prev = seen.get(rel)
+                    entry = {'path': rel, 'size': st.st_size, 'modifiedAt': int(st.st_mtime * 1000),
+                             'settled': bool(prev and prev[:2] == key and stable_now - prev[3] >= QUIET)}
+                    try:
+                        observed.add(rel, size=entry['size'], modified_at=entry['modifiedAt'], settled=entry['settled'])
                     except ValueError:
                         inventory_complete = False
-                    activity = None
-                    event("failure", "USB changed during capture; waiting for a stable snapshot")
-                    continue
-                sha, md5 = local_sha, local_md5
-                copies[0].verify()
-                copies[0].publish()
-                # A named payload is never automatically removed after publication,
-                # including uncertain INSERT/commit outcomes.
-                commit_started = True
-                db.execute("insert into versions(path,n,captured_at,size,sha256,md5,local,capture_id) values(?,?,?,?,?,?,?,?)",
-                           (rel, n, now, st.st_size, sha, md5, dst, str(uuid.uuid4()))); db.commit()
-            except SourceReadError:
-                if commit_started:
-                    raise
-                if copied and not commit_started:
-                    copies[0].discard()
-                complete = inventory_complete = False
-                activity = None
-                event("failure", "Capture file unavailable; retrying on a later scan")
-                continue
-            except BaseException:
-                if copied and not commit_started:
-                    copies[0].discard()
-                raise
-            finally:
-                for owned in copies:
-                    owned.close()
-            try:
-                observed.add(rel, size=st.st_size, modified_at=entry['modifiedAt'], settled=True, captured_n=n)
-            except ValueError:
-                inventory_complete = False
-            event("capture", f"Captured {nm} v{n} (auto, quiet {QUIET}s)")
-            activity = None; maybe_report(force=True)
-    observed.finish(inventory_complete)
-    seen.finish_scan(traversal_complete)
-    usb_inventory = {'observedAt': int(now * 1000), 'complete': complete, 'entries': entries}
-    # If progress published an incomplete scan, publish its completed observation
-    # immediately. Quiet scans retain the ordinary reporting throttle.
-    maybe_report(force=last_report != report_before_scan)
+                    if nm.startswith(".") or rel.startswith("System Volume"):
+                        if not prev or prev[:2] != key:
+                            seen[rel] = (*key, now, stable_now)
+                        continue  # Metadata observed; existing capture exclusions remain unchanged.
+                    cost = len(json.dumps(entry).encode()) + 2
+                    if metadata_safe and len(entries) < 1000 and metadata_bytes + cost <= 64000:
+                        entries.append(entry)
+                        metadata_bytes += cost
+                    else:
+                        complete = False
+                    if not prev or prev[:2] != key: seen[rel] = (*key, now, stable_now); continue
+                    if stable_now - prev[3] < QUIET: continue
+                    copies, copied, commit_started = [], False, False
+                    try:
+                        sha, md5 = hashes_measured(full, lambda done, total: pulse("reading", done, total, path=rel))
+                        last = db.execute("select sha256, n from versions where path=? order by n desc limit 1", (rel,)).fetchone()
+                        if last and last["sha256"] == sha:
+                            try:
+                                observed.add(rel, size=st.st_size, modified_at=entry['modifiedAt'], settled=True, captured_n=last['n'])
+                            except ValueError:
+                                inventory_complete = False
+                            activity = None; continue
+                        n = (last["n"] + 1) if last else 1
+                        parent = os.path.join(VERS, os.path.dirname(rel))
+                        os.makedirs(parent, exist_ok=True)
+                        prefix = f"v{n}_{time.strftime('%Y%m%d-%H%M%S')}_{time.time_ns()}_"
+                        name = prefix + nm
+                        limit = os.pathconf(parent, 'PC_NAME_MAX')
+                        if len(os.fsencode(name)) > limit:
+                            name = prefix + 'path_' + hashlib.sha256(os.fsencode(rel)).hexdigest()
+                            if len(os.fsencode(name)) > limit:
+                                raise ValueError('retained filename limit cannot hold capture identity')
+                        dst = os.path.join(parent, name)
+                        copy_measured(full, dst, lambda done, total: pulse("capturing", done, total, path=rel),
+                                      on_created=copies.append)
+                        copied = True
+                        copies[0].verify()
+                        # Verify the actual local snapshot, not just the earlier USB read.
+                        local_sha, local_md5 = hashes_measured(copies[0].fd, lambda done, total: pulse("reading", done, total, path=rel))
+                        after = source_stat(full)
+                        if local_sha != sha or (after.st_size, after.st_mtime) != key:
+                            copies[0].discard()
+                            complete = inventory_complete = False
+                            entry.update(size=after.st_size, modifiedAt=int(after.st_mtime * 1000), settled=False)
+                            seen[rel] = (after.st_size, after.st_mtime, time.time(), time.monotonic())
+                            try:
+                                observed.add(rel, size=after.st_size, modified_at=int(after.st_mtime * 1000), settled=False)
+                            except ValueError:
+                                inventory_complete = False
+                            activity = None
+                            event("failure", "USB changed during capture; waiting for a stable snapshot")
+                            continue
+                        sha, md5 = local_sha, local_md5
+                        copies[0].verify()
+                        hold.begin()
+                        copies[0].publish()
+                        # A named payload is never automatically removed after publication,
+                        # including uncertain INSERT/commit outcomes.
+                        commit_started = True
+                        db.execute("insert into versions(path,n,captured_at,size,sha256,md5,local,capture_id) values(?,?,?,?,?,?,?,?)",
+                                   (rel, n, now, st.st_size, sha, md5, dst, str(uuid.uuid4()))); db.commit()
+                        hold.clear()
+                    except SourceReadError:
+                        if commit_started:
+                            raise
+                        if copied and not commit_started:
+                            copies[0].discard()
+                        complete = inventory_complete = False
+                        activity = None
+                        event("failure", "Capture file unavailable; retrying on a later scan")
+                        continue
+                    except BaseException:
+                        if copied and not commit_started:
+                            copies[0].discard()
+                        raise
+                    finally:
+                        for owned in copies:
+                            owned.close()
+                    try:
+                        observed.add(rel, size=st.st_size, modified_at=entry['modifiedAt'], settled=True, captured_n=n)
+                    except ValueError:
+                        inventory_complete = False
+                    event("capture", f"Captured {nm} v{n} (auto, quiet {QUIET}s)")
+                    activity = None; maybe_report(force=True)
+            observed.finish(inventory_complete)
+            seen.finish_scan(traversal_complete)
+            usb_inventory = {'observedAt': int(now * 1000), 'complete': complete, 'entries': entries}
+            # If progress published an incomplete scan, publish its completed observation
+            # immediately. Quiet scans retain the ordinary reporting throttle.
+            maybe_report(force=last_report != report_before_scan)
+    finally:
+        if observed.accepting:
+            observed.finish(False)
+
 
 def dashboard_origin(address):
     parsed = urllib.parse.urlsplit(URL)

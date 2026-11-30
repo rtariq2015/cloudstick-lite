@@ -198,3 +198,48 @@ cycle, normal-folder activation, installer work or live operation is authorized.
 The source-review baseline and its original findings remain historical evidence;
 this candidate does not explain the original N2 predicate or prove present device
 capture, downloaded backup integrity or scanner acceptance.
+
+## M1-R3 capture hold — explicit third-cycle extension
+
+The owner explicitly approved `CS-LITE-CAPTURE-RELIABILITY-M1-R3` revision 1 after
+M1-R2 stopped at its second-cycle limit. The spent cycles remain recorded.
+M1-R2 head `7b04cca8a576d83c3ad59ece7c1b8984ea99a9aa` received a completed CodeRabbit
+review with two actionable findings: a repeated publication/catalog-failure
+storage-growth blocker and the retained-alias documentation qualification.
+A successful review check meant completion, not approval. That historical result
+is preserved on [PR #5](https://github.com/rtariq2015/cloudstick-lite/pull/5).
+
+Before correction, a synthetic regression at that head produced three full-size
+unreferenced payloads after three failed INSERT attempts. M1-R3 adds a single
+persistent control file beside the existing database. Its one-byte state contains
+no payload names or credentials. An exclusive advisory lock spans the scan;
+regular-file, link-count, pinned-directory and inode checks reject unexpected
+identity. The hold is synced before payload linking; only a confirmed catalog
+commit permits clearing it through the pinned descriptor. No control pathname or
+uncertain payload is unlinked. A held, malformed or uncertain state refuses
+capture before remount/copy. Failed scans record incomplete inventory.
+
+The same approved commands passed **63** tests in `test_service`, `test_progress`
+and `test_inventory_catalog`, plus **16** in `test_export_committed`: **79 total**.
+The 14 additional tests cover repeated INSERT failure; commit failure before and
+after actual commit; newly constructed service contexts with a persisted hold;
+uncertain publication; hold creation/write/file-sync/directory-sync failures;
+failed clearing; replaced, aliased and symlinked controls; lock contention; and
+successful clearing without unlinking the control inode. Existing history,
+long-name, source-failure, rejection and copy-custody tests continue to pass.
+
+The hold intentionally trades automatic capture availability for preservation
+when catalog publication is uncertain. It does not recover or adopt earlier
+unreferenced copies. A confirmed commit followed by clearing trouble preserves
+the catalog and payload; reasserting the hold is best effort if storage itself
+refuses writes. Tests do not prove power-loss durability or hostile privileged
+filesystem mutation. Recovery needs a separately scoped identity/catalog/payload
+review; no live recovery commands are authorized or advertised here.
+
+The scoped PR carries these source/test/docs changes. Actual current-head review
+and any remote workflow outcome are recorded on the PR, not inferred from these
+local passes. This is the one explicitly extended third cycle; no automatic
+fourth correction cycle follows. No Pi/SSH, Google/cloud, service, USB, network,
+image, credential, installer, merge or deployment action occurred. Pi filesystem
+compatibility, the original N2 predicate and complete physical acceptance remain
+unverified. Normal-folder mode stays Off.
