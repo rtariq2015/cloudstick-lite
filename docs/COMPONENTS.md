@@ -1,21 +1,60 @@
-# Component map
+# Component and file map
 
-Paths were preserved during separation to avoid changing imports or frozen pins.
-Presence of a file does not mean that component is enabled or qualified.
+This is a navigation guide, not an installation list. A source file can exist
+without being enabled or physically qualified. Keep the historical source paths
+and frozen import manifest intact.
 
-| Path | Role / status |
+## The engine, part by part
+
+![The USB, capture, history and native Rclone workflow](images/workflow.png)
+
+| Part | Responsibility | Existing source |
+| --- | --- | --- |
+| USB input | Present the existing writable USB drive; preserve its identity and recovery path. | Existing Linux USB/image configuration; no new adapter or role change is implied. |
+| Observe and settle | Detect changed files and maintain fresh inventory and quiet-window observations. | [`scan()`](../pi/cloudstick_service.py), [`SeenCatalog`](../pi/appliance_runtime.py), [`InventoryCatalog`](../pi/inventory_catalog.py) |
+| Copy and check | Copy an observed version, measure bytes/checksums and detect changes during capture. | [`progress.py`](../pi/progress.py), [`cloudstick_service.py`](../pi/cloudstick_service.py) |
+| Commit and preserve | Record capture identity, size and checksum; preserve retained versions and uncertain outcomes. | [`cloudstick_service.py`](../pi/cloudstick_service.py), [`appliance_runtime.py`](../pi/appliance_runtime.py) |
+| Publish | Expose committed, checked retained versions as the existing backup source. | [`export_committed.py`](../tools/rclone-lite/export_committed.py), [`live_export.py`](../tools/rclone-lite/live_export.py) |
+| Back up and verify | Coordinate the existing native Rclone daemon, persistent work and separate copy verification. | [`backup.py`](../tools/rclone-lite/backup.py), [`unit_guard.py`](../tools/rclone-lite/unit_guard.py) |
+| Controls and status | Display the selected account, backup policy and last recorded cloud result; keep control locks. | [`desktop-transfer/`](../tools/rclone-lite/desktop-transfer/), [`desktop_mode.py`](../pi/desktop_mode.py) |
+
+The capture routine still coordinates several of these responsibilities. This
+map does not claim a new engine refactor, supervisor, unified status API or health
+service has been built. Capture-only policy leaves the older network workers
+disabled; native Rclone remains the separate transfer engine. Consistent snapshot,
+cloud-copy and save-completion reporting is a scoped next task.
+
+The [current status](PROJECT-STATUS.md) distinguishes the installed original
+software from the merged, uninstalled capture fixes. The quiet-window rule does
+not supply a host application completion event.
+
+## Find the existing tests
+
+| Component | Tests |
 | --- | --- |
-| `pi/cloudstick_service.py`, `appliance_runtime.py`, `inventory_catalog.py`, `progress.py`, `desktop_mode.py`, `upload_guard.py` | Existing capture engine and dependencies. Preserve installed capture-only policy and USB setup. |
-| `tools/rclone-lite/backup.py`, `live_export.py`, `live_launcher.py`, `export_committed.py`, `reader_view.py`, `unit_guard.py` | Existing native Rclone/publication integration plus uninstalled candidate changes. Source and installed identities differ. |
-| `tools/rclone-lite/desktop-transfer/` | Existing desktop transfer locking, Rclone Browser entry and backup controls. Contains tests/source, not live credentials. |
-| `current_folder.py`, `normal_source.py`, `normal_source_launcher.py`, `normal_layout.py`, `normal-source.conf.in` | Protected Current/native Files-and-History candidate; not installed or physically qualified. |
-| `tools/rclone-lite/folder_backup.py`, `folder_fresh.py`, `folder-install/` | Alternative folder-backup/installer draft retained as historical source. Not a qualified active deployment; do not resume development automatically. |
-| `tools/rclone-lite/normal-install/` | Stopped complicated staging-installer work, preserved for provenance. Not the next delivery route. |
-| `catalog*`, `historical*`, `selected_transfer.py`, `rclone-web/`, GUI helpers | Prior browser/catalog experiments and some shared metadata dependencies. No catalog listener or website activation is authorized. Preserve dependencies; do not start experiments. |
-| Other `pi/` setup, health and remote files | Shared/historical source. Broad legacy installation and website pairing instructions are not the Lite operating procedure. |
-| `tools/notifications/` | Existing optional generic owner-alert source; private topic/config is outside Git. No new alert setup is implied. |
+| Capture and runtime | [`test_service.py`](../pi/test_service.py), [`test_appliance_runtime.py`](../pi/test_appliance_runtime.py) |
+| Copy/checksum helpers | [`test_progress.py`](../pi/test_progress.py) |
+| Inventory | [`test_inventory_catalog.py`](../pi/test_inventory_catalog.py) |
+| Publication | [`test_export_committed.py`](../tools/rclone-lite/test_export_committed.py) |
+| Native backup controller | [`test_backup.py`](../tools/rclone-lite/test_backup.py) |
+| Desktop controls | [`test_backup_controls.py`](../tools/rclone-lite/desktop-transfer/test_backup_controls.py) |
 
-The old website application (`src/`, hosted API, Supabase, Cloudflare and Lovable
-frontend) is excluded. Historical docs may reference it; those references are not
-instructions to restore it. Do not run broad legacy packaging commands that expect
-the excluded frontend.
+These are source/laptop test entry points. A local pass does not qualify a Pi
+installation or scanner workflow. Use [Validation](VALIDATION.md) for recorded
+results and limitations; copied historical scripts are not permission to run them.
+
+## Candidates and historical code
+
+| Source group | Status |
+| --- | --- |
+| [`current_folder.py`](../tools/rclone-lite/current_folder.py), [`current_inventory.py`](../tools/rclone-lite/current_inventory.py), [`normal_source.py`](../tools/rclone-lite/normal_source.py), [`normal_source_launcher.py`](../tools/rclone-lite/normal_source_launcher.py), [`normal_layout.py`](../tools/rclone-lite/normal_layout.py) | Protected Current and native Files/History candidate. Not installed or physically qualified; normal-folder mode Off. |
+| [`folder_backup.py`](../tools/rclone-lite/folder_backup.py), [`folder_fresh.py`](../tools/rclone-lite/folder_fresh.py), [`folder-install/`](../tools/rclone-lite/folder-install/) | Alternative historical drafts; not the active delivery route. |
+| [`normal-install/`](../tools/rclone-lite/normal-install/) | Stopped staging-installer work, retained for provenance. |
+| `catalog*`, `historical*`, `selected_transfer.py`, `rclone-web/` and older GUI helpers under [`rclone-lite/`](../tools/rclone-lite/) | Prior experiments and some shared dependencies. No new catalog listener, website or remote administration activation. |
+| Other files under [`pi/`](../pi/) | Shared/historical setup, health and remote source. The old health sidecar depends on the excluded hosted application; its presence is not Lite installation authorization. |
+| [`tools/notifications/`](../tools/notifications/) | Existing optional alert source; private configuration is outside Git. No new alert setup is implied. |
+
+The old hosted frontend, API, Supabase, Cloudflare and Lovable application are
+excluded. Do not restore them or run broad old packaging examples to follow this
+map. Existing source paths and all private runtime/credential/data boundaries
+remain preserved.

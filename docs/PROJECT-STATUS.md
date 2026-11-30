@@ -1,5 +1,43 @@
 # Current project status
 
+## Current capture checkpoint — November 30, 2026
+
+The owner merged [PR #5](https://github.com/rtariq2015/cloudstick-lite/pull/5).
+Its capture improvements passed 84 local tests, but remain **uninstalled** on the
+Pi. They retain the existing quiet-window readiness rule and are not a claimed
+fix for the empty first observation below. Earlier M1 review/cycle sections are
+historical checkpoints, not the current merge state.
+
+A later, separately approved synthetic USB save/readback matched the original
+4,096 bytes. The test stopped because its first captured version did not match
+that complete fixture. Follow-up bounded reads established:
+
+- Retained version 1 is actually empty and agrees with its catalog size/SHA.
+- Retained version 2 matches the original 4,096 bytes and SHA-256.
+- The original first-version test remains **failed**. Why the device saw an empty
+  first view is unknown; no generic USB/FAT/cache root cause was established.
+
+The owner accepted automatic observed-version retention, including intermediate
+and legitimate empty versions, with separate meanings for a checked snapshot,
+verified cloud copy and confirmed application save completion. This is a design
+decision; consistent status-display/diagnostic changes are not implemented or
+installed. Completion stays unknown without a qualified handoff. The decision
+neither changes the failed test retrospectively nor proves scanner/no-eject safety.
+
+**Current focus:** prepare a bounded local status/diagnostic scope using existing
+components. Fresh cloud qualification and ordinary Files/History organization
+remain separate later work. Normal-folder mode is not installed and remains Off.
+Backup was last confirmed Off during the synthetic test; no fresh flag check is
+asserted by this documentation update.
+
+All four qualification windows and the five M1 capture-correction cycles remain
+spent; normal-folder cycles remain two. Subsequent metadata/retained inspections
+made no new USB write or setting change. Original N2 recovery evidence remains
+historical and incomplete; this single later case is not complete physical
+recovery or product acceptance. Detailed, sanitized follow-up evidence is in
+[Validation](VALIDATION.md#later-single-file-capture-evidence--november-30-2026).
+Private commands, credentials, payloads and raw receipts remain outside Git.
+
 ## Separation checkpoint — November 30, 2026
 
 This repository is independent of the old hosted website. It carries the existing
@@ -109,7 +147,7 @@ records the limits. The patch is retained only in its isolated worktree and is
 not accepted for publication or installation. The cycle is used; no further
 correction, Pi action or normal-folder activation follows automatically.
 
-## Last observed physical outcome
+## Historical N1/N2 physical outcome
 
 - Existing writable USB/capture and scheduled Rclone backup have earlier synthetic
   qualification evidence. These were not scanner acceptance.
@@ -133,7 +171,7 @@ correction, Pi action or normal-folder activation follows automatically.
 Do not describe this as a fully qualified product or a completed normal-folder
 backup. Current on-device state has not been broadly re-audited since those receipts.
 
-## Immediate next permitted direction
+## Historical continuation direction at separation
 
 The owner asked to rethink delivery: pause installations, preserve the existing
 design, explain the unresolved capture check and then prepare a single bounded
